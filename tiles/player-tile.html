@@ -1,0 +1,162 @@
+<!-- One-box music bar for PhoneBox's "Custom HTML" widget, made for a tile two rows high and the full width.
+     Cover on the left. Beside it, on top: song and artist, then previous, play/pause, next, mute, volume.
+     Under those, edge to edge: the time bar.
+     PhoneBox's own player tile cannot be rearranged and drops the cover and title at this height, so this
+     tile draws the bar itself, in the same style.
+
+     Data: PhoneBox's 'state' feed (state.media, state.audio).
+     Buttons: phonebox.run() of the shortcuts pb-play, pb-next, pb-prev, pb-mute, pb-vol and pb-seek, which apply.py
+     adds to PhoneBox. They act on the Spotify app on the computer (playerctl) and on the computer's volume
+     (wpctl), exactly what PhoneBox's own player tile controls. -->
+<style>
+  html, body { height: 100%; margin: 0; background: transparent; overflow: hidden;
+    font-family: Roboto, "Noto Sans", system-ui, sans-serif; color: #e9edf3;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #box { height: 100%; display: flex; align-items: center; gap: 8vh; padding: 0 7vh 0 6vh; box-sizing: border-box; }
+  #art { flex: none; height: 74vh; width: 74vh; border-radius: 7vh; background: linear-gradient(135deg, #2c3440, #171b22);
+    display: grid; place-items: center; font-size: 34vh; color: #5b6475; overflow: hidden; }
+  #art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* right of the cover: song text and the controls side by side on top, the time bar under both, edge to edge */
+  #main { flex: 1 1 0; min-width: 0; height: 78vh; display: flex; flex-direction: column; justify-content: space-between; }
+  #top { display: flex; align-items: center; gap: 7vh; min-height: 0; }
+  #text { flex: 0 1 185vh; min-width: 0; display: flex; flex-direction: column; gap: 2.5vh; }
+  #app { font-size: 7.5vh; letter-spacing: .16em; text-transform: uppercase; color: #8b93a3; font-weight: 500; white-space: nowrap; }
+  #title { font-size: 18vh; font-weight: 700; line-height: 1.08; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #artist { font-size: 11vh; color: #aab2c0; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #box.idle #title { color: #8b93a3; font-weight: 500; }
+  #box.idle #time { visibility: hidden; }
+
+  /* the time bar: thicker than the volume bar, with larger numbers */
+  #time { display: flex; align-items: center; gap: 5vh; font-size: 10.5vh; color: #aab2c0; font-variant-numeric: tabular-nums; line-height: 1; }
+  #seek { flex: 1; height: 18vh; display: flex; align-items: center; position: relative; touch-action: none; cursor: pointer; }
+  #bar { width: 100%; height: 4.2vh; border-radius: 3vh; background: #2b303b; position: relative; }
+  #fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #eef1f6; border-radius: 3vh; }
+  #dot { position: absolute; top: 50%; left: 0; width: 11vh; height: 11vh; margin: -5.5vh 0 0 -5.5vh; border-radius: 50%; background: #eef1f6;
+    box-shadow: 0 1vh 3vh rgba(0, 0, 0, .5); }
+  #row { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6vh; }
+
+  #keys { flex: none; display: flex; align-items: center; gap: 5vh; }
+  button { all: unset; display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
+  .small { width: 26vh; height: 26vh; }
+  .small svg { width: 15vh; height: 15vh; fill: #eef1f6; }
+  .small:active { background: rgba(255, 255, 255, .12); }
+  #play { width: 35vh; height: 35vh; background: #eef1f6; }
+  #play svg { width: 15vh; height: 15vh; fill: #14171d; }
+  #play:active { background: #c9ced8; }
+  #mute svg { width: 13vh; height: 13vh; }
+  #box.muted #mute svg { fill: #f0b429; }
+
+  #vol { flex: 1 1 60vh; min-width: 40vh; height: 40vh; display: flex; align-items: center; position: relative; touch-action: none; cursor: pointer; }
+  #track { width: 100%; height: 2.4vh; border-radius: 2vh; background: #2b303b; position: relative; }
+  #level { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #eef1f6; border-radius: 2vh; }
+  #knob { position: absolute; top: 50%; width: 12vh; height: 12vh; margin: -6vh 0 0 -6vh; left: 0; border-radius: 50%; background: #eef1f6;
+    box-shadow: 0 1vh 3vh rgba(0, 0, 0, .5); }
+  #num { flex: none; width: 17vh; margin-left: 2vh; font-size: 8.5vh; color: #8b93a3; font-variant-numeric: tabular-nums; }
+</style>
+<div id="box" class="idle">
+  <div id="art"><span id="note">♪</span></div>
+  <div id="main">
+    <div id="top">
+      <div id="text">
+        <div id="app"></div>
+        <div id="title">Nothing playing</div>
+        <div id="artist"></div>
+      </div>
+      <div id="row">
+        <div id="keys">
+          <button id="prev" class="small" aria-label="Previous"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="2.6" height="16"/><path d="M20 4v16L8.5 12z"/></svg></button>
+          <button id="play" aria-label="Play or pause"><svg viewBox="0 0 24 24" id="playIcon"><path d="M7 3.5v17l14-8.5z"/></svg></button>
+          <button id="next" class="small" aria-label="Next"><svg viewBox="0 0 24 24"><rect x="17.4" y="4" width="2.6" height="16"/><path d="M4 4v16l11.5-8z"/></svg></button>
+        </div>
+        <button id="mute" class="small" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path id="wave" d="M15.5 8.2a5 5 0 0 1 0 7.6z"/></svg></button>
+        <div id="vol" aria-label="Volume"><div id="track"><div id="level"></div><div id="knob"></div></div></div>
+        <div id="num">–</div>
+      </div>
+    </div>
+    <div id="time">
+      <span id="pos">0:00</span>
+      <div id="seek" aria-label="Position in the song"><div id="bar"><div id="fill"></div><div id="dot"></div></div></div>
+      <span id="dur">0:00</span>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var PLAY = 'M7 3.5v17l14-8.5z', PAUSE = 'M6 4h4.2v16H6zM13.8 4H18v16h-4.2z';
+  var media = null, audio = null, got = 0, shownArt = null;
+  var holdPlaying = null, holdUntil = 0;     // what a tap promised, until the computer reports back
+  var dragging = false, dragVol = null, volHoldUntil = 0, lastSent = 0, pending = null;
+
+  function run(id, value) { if (window.phonebox && phonebox.run) { if (value === undefined) phonebox.run(id); else phonebox.run(id, value); } }
+  function clock(ms) { var s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+
+  function art(id) {
+    if (id === shownArt) return;
+    shownArt = id;
+    var old = $('art').querySelector('img'); if (old) old.remove();
+    $('note').hidden = false;
+    if (id == null) return;
+    // The panel reaches the agent under /agent/api on the phone; /api is the address on the computer itself.
+    var bases = ['/agent/api', '/api'], n = 0, img = new Image();
+    img.onload = function () { if (shownArt === id) { $('note').hidden = true; $('art').appendChild(img); } };
+    img.onerror = function () { if (++n < bases.length) img.src = bases[n] + '/art?id=' + encodeURIComponent(id); };
+    img.src = bases[0] + '/art?id=' + encodeURIComponent(id);
+  }
+
+  function playing() { return Date.now() < holdUntil && holdPlaying !== null ? holdPlaying : !!(media && media.playing); }
+
+  function showVol(v) {
+    v = Math.max(0, Math.min(100, Math.round(v)));
+    $('level').style.width = v + '%'; $('knob').style.left = v + '%'; $('num').textContent = v;
+  }
+
+  function draw() {
+    var m = media, on = !!(m && m.title), isPlaying = playing();
+    $('box').className = (on ? '' : 'idle') + (audio && audio.muted ? ' muted' : '');
+    $('app').textContent = on ? (m.app || '') + (isPlaying ? '' : ' · paused') : '';
+    $('title').textContent = on ? m.title : 'Nothing playing';
+    $('artist').textContent = on ? [m.artist, m.album].filter(Boolean).join(' · ') : '';
+    $('playIcon').firstChild.setAttribute('d', isPlaying ? PAUSE : PLAY);
+    $('wave').style.display = audio && audio.muted ? 'none' : '';
+    art(on ? m.artId : null);
+    if (!dragging && Date.now() > volHoldUntil && audio && typeof audio.volume === 'number') showVol(audio.volume);
+    if (!on || !m.durMs) return;
+    var pos = (m.posMs || 0) + (m.playing ? (Date.now() - got) * (m.playbackRate || 1) : 0);
+    if (seeking || Date.now() < seekHoldUntil) pos = seekMs;      // show where the finger put it until the computer catches up
+    pos = Math.max(0, Math.min(pos, m.durMs));
+    $('pos').textContent = clock(pos); $('dur').textContent = clock(m.durMs);
+    $('fill').style.width = (100 * pos / m.durMs) + '%'; $('dot').style.left = (100 * pos / m.durMs) + '%';
+  }
+
+  // Time bar: drag or tap to move within the song. Sent once, on release.
+  var seeking = false, seekMs = 0, seekHoldUntil = 0, seek = $('seek');
+  function seekAt(e) { var r = $('bar').getBoundingClientRect(), d = media && media.durMs ? media.durMs : 0; return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * d; }
+  seek.addEventListener('pointerdown', function (e) { if (!media || !media.durMs || media.canSeek === false) return; seeking = true; try { seek.setPointerCapture(e.pointerId); } catch (x) {} seekMs = seekAt(e); draw(); });
+  seek.addEventListener('pointermove', function (e) { if (!seeking) return; seekMs = seekAt(e); draw(); });
+  function seekEnd() { if (!seeking) return; seeking = false; seekHoldUntil = Date.now() + 2500; run('pb-seek', Math.round(seekMs / 1000)); draw(); }
+  seek.addEventListener('pointerup', seekEnd); seek.addEventListener('pointercancel', seekEnd);
+
+  $('play').addEventListener('click', function () { holdPlaying = !playing(); holdUntil = Date.now() + 2500; run('pb-play'); draw(); });
+  $('next').addEventListener('click', function () { run('pb-next'); });
+  $('prev').addEventListener('click', function () { run('pb-prev'); });
+  $('mute').addEventListener('click', function () { run('pb-mute'); });
+
+  // Volume: drag or tap anywhere on the slider. Sent at most every 150 ms while dragging, and once on release.
+  function volAt(e) { var r = $('track').getBoundingClientRect(); return Math.max(0, Math.min(100, 100 * (e.clientX - r.left) / r.width)); }
+  function send(v, force) {
+    var now = Date.now();
+    if (!force && now - lastSent < 150) { pending = v; return; }
+    lastSent = now; pending = null; run('pb-vol', Math.round(v) / 100);
+  }
+  var vol = $('vol');
+  vol.addEventListener('pointerdown', function (e) { dragging = true; try { vol.setPointerCapture(e.pointerId); } catch (x) {} dragVol = volAt(e); showVol(dragVol); send(dragVol); });
+  vol.addEventListener('pointermove', function (e) { if (!dragging) return; dragVol = volAt(e); showVol(dragVol); send(dragVol); });
+  function end() { if (!dragging) return; dragging = false; volHoldUntil = Date.now() + 2500; if (dragVol !== null) send(dragVol, true); }
+  vol.addEventListener('pointerup', end); vol.addEventListener('pointercancel', end);
+
+  if (window.phonebox) phonebox.on('state', function (s) { media = s && s.media ? s.media : null; audio = s && s.audio ? s.audio : null; got = Date.now(); draw(); });
+  setInterval(draw, 1000);
+  draw();
+})();
+</script>

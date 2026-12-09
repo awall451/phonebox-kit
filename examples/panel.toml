@@ -1,0 +1,103 @@
+# Example panel for apply.py: one screen, two pages. Copy it somewhere of your own (not into this repository)
+# and edit; then `apply.py yours.toml --dry-run` to see what would change and `apply.py yours.toml` to do it.
+#
+# apply.py touches only the pages listed here (their widgets, and title/icon when given), the shortcuts our
+# tiles need, and, if there are [[screen]] entries, which screen shows which pages.
+
+# Folders with tiles of your own, relative to this file. They are searched before the kit's tiles/.
+tile_dirs = []
+
+[buddy]
+species = "cat"              # axolotl blob cactus capybara cat chonk dragon duck ghost goose mushroom octopus owl
+                             # penguin rabbit robot snail turtle
+name = ""                    # the pet's name; empty shows the species name
+# Optional: a pushed value {total: N} meaning "N things are waiting for you". Push it from a script of your own:
+#   curl -X POST 'http://127.0.0.1:8765/api/push/my-inbox?ttl=300' -H 'content-type: application/json' -d '{"total": 2}'
+#inbox_key = "my-inbox"
+#inbox_label = "to review"   # the line under the animal then reads "2 to review"
+
+# A page. PhoneBox lays widgets on a grid 12 columns wide and 6 rows high: x, y from the top left, w, h in cells.
+[[page]]
+id = "home"                  # PhoneBox's page id; a page that does not exist yet is created
+title = "Home"               # optional
+icon = "🏠"                  # optional
+position = 0                 # where a newly created page goes in the page list; ignored for an existing page
+#before = "music"            # optional: keep this page right before that one in the page list
+
+  # One of PhoneBox's own widgets: `type` and `options` exactly as PhoneBox stores them
+  # (widgets.json beside the PhoneBox agent lists every type and its options).
+  [[page.widget]]
+  id = "clock"
+  type = "clock"
+  x = 0
+  y = 0
+  w = 5
+  h = 4
+  options = { status = true, weather = true }
+
+  # One of our tiles: `tile` names an HTML file; it becomes a PhoneBox "Custom HTML" widget.
+  [[page.widget]]
+  id = "buddy"
+  tile = "buddy-tile.html"
+  x = 5
+  y = 0
+  w = 7
+  h = 4
+
+  [[page.widget]]
+  id = "player"
+  tile = "player-tile.html"
+  transparent = false        # false draws PhoneBox's usual box behind the tile; the default is true (no box)
+  x = 0
+  y = 4
+  w = 12
+  h = 2
+
+[[page]]
+id = "music"
+title = "Music"
+icon = "🎵"
+
+  [[page.widget]]
+  id = "sp-devices"
+  tile = "device-strip.html"
+  transparent = false
+  x = 0
+  y = 0
+  w = 5
+  h = 1
+
+  [[page.widget]]
+  id = "media"
+  type = "media"
+  x = 0
+  y = 1
+  w = 5
+  h = 5
+
+  [[page.widget]]
+  id = "playlists"
+  type = "playlists"
+  x = 5
+  y = 0
+  w = 7
+  h = 6
+  options = { title = "Playlists" }
+
+# Optional. With more than one screen, say which shows which pages. The id is the PhoneBox app install on that
+# device:  curl -s http://127.0.0.1:8765/api/phones   Leave these out to keep PhoneBox's own setting.
+#[[screen]]
+#id = "0123456789ab"
+#name = "Old phone"
+#pages = ["home", "music"]
+#home = "home"
+
+# Optional. Extra shortcuts of your own, in PhoneBox's shortcut format; added or updated by id.
+#[[shortcut]]
+#id = "lights-off"
+#label = "Lights off"
+#icon = "💡"
+#color = "#64748b"
+#cmd = "sh"
+#args = "-c 'echo off'"
+#toggle = false

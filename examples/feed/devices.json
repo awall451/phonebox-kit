@@ -1,0 +1,4 @@
+{"push": {"sp-devices": {"data": {"devices": [
+  {"n": 1, "name": "Laptop", "type": "Computer", "active": false},
+  {"n": 2, "name": "Kitchen speaker", "type": "Speaker", "active": false},
+  {"n": 3, "name": "Phone", "type": "Smartphone", "active": true}]}}}}

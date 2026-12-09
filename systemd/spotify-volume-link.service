@@ -1,0 +1,11 @@
+[Unit]
+Description=Copy this computer's volume to Spotify, so the desk panel's slider sets the playing device's volume
+
+[Service]
+EnvironmentFile=@ENV@
+ExecStart=/usr/bin/python3 -B @SRC@/feeders/spotify-volume-link.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

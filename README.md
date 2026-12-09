@@ -1,0 +1,112 @@
+# phonebox-kit
+
+Custom tiles and helper scripts for [PhoneBox](https://github.com/ersinkoc/phonebox), the open-source app that
+turns an old phone or tablet into a desk panel driven by an agent on your computer. A separate project, not
+affiliated with PhoneBox. Nothing of PhoneBox is in this repository, and PhoneBox itself is not modified: everything here goes through the agent's local API and
+its "Custom HTML" widget.
+
+![A phone as a desk panel: clock and weather from PhoneBox, the desk buddy and the music bar from this kit](docs/img/panel-home.png)
+
+Built and used on Linux. The tiles work anywhere PhoneBox does; the scripts and shortcuts use `playerctl`,
+`wpctl`, `pactl` and systemd user units.
+
+| | |
+|---|---|
+| ![buddy](docs/img/buddy.png) | **Desk buddy.** An ASCII animal whose mood follows your Claude Code sessions: busy, needs you, done, asleep. 18 animals from Anthropic's claude-desktop-buddy, animated the way the original firmware does it. |
+| ![player](docs/img/player.png) | **Music bar.** Cover, song, transport, mute, volume and a seek bar in one two-row tile. |
+| ![devices](docs/img/device-strip.png) | **Spotify device picker.** One button per device; tap to move playback there. |
+
+## What is here
+
+| Path | What it is | Needs |
+|---|---|---|
+| `tiles/buddy-tile.html` | The desk buddy. Mood from PhoneBox's own session feed; name, level, fed / mood / energy bars, three latest sessions | nothing; level and fed bar need `buddy-push.py` |
+| `tiles/player-tile.html` | Music bar for the Spotify app on the computer | `playerctl`, `wpctl` |
+| `tiles/device-strip.html` | Spotify device picker | `spotify-devices.py` and its timer |
+| `tiles/alert-strip.html` | One-line weather alert pill: amber for a watch, red for a warning | `nws-alerts-push.py` |
+| `feeders/spotify-playlists-sync.py` | Signs in to Spotify (read-only by itself) and writes one PhoneBox playlist button per playlist, most recently played first | your own Spotify developer app |
+| `feeders/spotify-devices.py` | Lists the Spotify devices that are awake; moves playback to one. Shares the sign-in above | Spotify Premium |
+| `feeders/spotify-volume-link.py` | Copies the computer's volume to Spotify, so the panel's slider sets the volume of whatever device is playing | `pactl`, `playerctl` |
+| `feeders/nws-alerts-push.py` | Active US National Weather Service alerts for one point | a US location |
+| `feeders/buddy-push.py` | The buddy's level and fed bar, from your token use | [claude-token-tracking-dashboard](https://github.com/awall451/claude-token-tracking-dashboard) running locally. Optional: without it the buddy just has no level and no fed bar |
+| `apply.py` | Puts pages, tiles and shortcuts on the panel from one config file. Has `--dry-run` | Python 3.11+ |
+| `systemd/` | User-unit templates for the feeders and for the PhoneBox agent itself, and `install-units.py` | systemd |
+| `tools/render.py` | Draws a tile off the panel with made-up data and saves a PNG | Chrome or Chromium |
+| `tools/check-private.py` | Push guard: refuses to publish if a tracked file contains a string from your private list | |
+| `third-party/` | The animals: `parse_buddies.py` translates claude-desktop-buddy's C++ state functions to JavaScript | |
+| `docs/TILES.md` | How custom tiles work, and what we learned the hard way | |
+
+Everything is standard-library Python and plain HTML; there is nothing to install or build.
+
+## Setting up
+
+Keep your own settings **outside** this repository (your layout, device ids and location are yours; and you
+can then pull updates here without conflicts).
+
+1. **Config.** Copy `examples/panel.toml` and `examples/panel.env` somewhere of your own and edit them. The
+   comments in both explain every field.
+2. **Look before you write.**
+   ```bash
+   python3 apply.py ~/my-panel/panel.toml --dry-run
+   ```
+   lists exactly what would change on the panel. Back up `~/.config/PhoneBox/config.json`, then run it without
+   `--dry-run`. It touches only the pages your file names and the shortcuts our tiles need.
+3. **Feeders.** `python3 systemd/install-units.py --env ~/my-panel/panel.env --dry-run`, then without
+   `--dry-run`; it writes the unit files and reloads systemd, nothing more. Enable only what you use:
+   ```bash
+   systemctl --user enable --now phonebox-agent.service      # the agent itself; see the note below
+   systemctl --user enable --now phonebox-spdevices.timer phonebox-playlists.timer spotify-volume-link.service
+   systemctl --user enable --now phonebox-nws.timer
+   systemctl --user enable --now phonebox-buddy.timer        # only with the token tracker
+   loginctl enable-linger "$USER"                            # keep them running when you are logged out
+   ```
+4. **Spotify** (only for the playlist buttons and the device picker). Create an app at
+   developer.spotify.com, add the redirect address `http://127.0.0.1:8888/callback`, and put its Client ID in
+   PhoneBox (Settings > Spotify connection). Then:
+   ```bash
+   python3 feeders/spotify-playlists-sync.py login-url     # open the link in any browser, agree
+   python3 feeders/spotify-playlists-sync.py finish '<the 127.0.0.1:8888/callback?... address the browser landed on>'
+   ```
+   The page at that address does not load; that is expected, only the address is needed. No client secret is
+   used. Tokens are kept in `~/.config/desk-panel/`, readable only by you.
+
+### Why run the agent as a service
+
+The PhoneBox agent updates itself and then exits, expecting to be started again. Started by hand it stays down
+and every screen says "PC not connected" although USB is fine. `systemd/phonebox-agent.service` restarts it and
+asks the feeders to push again, because pushed values live in the agent's memory.
+
+## The buddy
+
+- **Mood** comes from PhoneBox's session feed: a session asking for approval or input is "Needs you"; working is
+  "Busy"; a session that was working and went idle is "Done" for 20 seconds; an error is "Uh oh"; 00:30 to
+  07:30 with nothing going on is "Asleep"; otherwise "All quiet".
+- **Level** is one per million output tokens ever written; **fed** is the last 24 hours against your normal day.
+  Both from `buddy-push.py`.
+- **Mood bar** is 10, minus 3 per session asking or in error, minus your inbox count if you push one.
+  **Energy** is a clock: full at 07:30, down to 2 by 00:30.
+- **Inbox** (optional): push `{"total": N}` under a key of your choice and name it in the config; the buddy then
+  says "N <label>" and shows "All clear" at zero.
+- The animal is drawn on a canvas that copies the firmware's screen (6x8 pixel character cells, five ticks a
+  second), running the firmware's own state functions: pose sequences, hops, shakes and the particles. To
+  regenerate the animals from upstream, clone anthropics/claude-desktop-buddy into an empty folder and run
+  `python3 -I third-party/parse_buddies.py <clone>/src/buddies third-party/claude-desktop-buddy-species.json`.
+  The file here was made from upstream commit `a280c64`.
+
+## Good to know
+
+- The agent's API on `127.0.0.1:8765` has no login and can run commands on your computer. Do not expose it
+  beyond localhost.
+- `spotify-devices.py move` is the only thing here that changes anything at Spotify (it moves playback).
+  Everything else only reads.
+- Spotify lists only devices that are awake. A phone whose app was closed for a while is missing until you
+  open it once.
+- The weather tile is a glance aid, not a warning system.
+- Used with PhoneBox 0.10.13 to 0.10.18. PhoneBox updates itself, sometimes several times a day, and a new
+  version can change what these tiles lean on. Consider turning automatic updates off in the agent's settings
+  and updating on purpose, then looking at the panel.
+
+## Licence
+
+MIT, see `LICENSE`. The animals are from Anthropic's claude-desktop-buddy (MIT), see
+`third-party/claude-desktop-buddy.LICENSE`.

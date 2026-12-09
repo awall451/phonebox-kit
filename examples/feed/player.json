@@ -1,0 +1,19 @@
+{
+ "state": {
+  "media": {
+   "app": "Spotify",
+   "title": "Example Song",
+   "artist": "Example Artist",
+   "album": "Example Album",
+   "playing": true,
+   "posMs": 73000,
+   "durMs": 185000,
+   "artId": 0,
+   "canSeek": true
+  },
+  "audio": {
+   "volume": 60,
+   "muted": false
+  }
+ }
+}

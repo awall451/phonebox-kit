@@ -1,0 +1,64 @@
+<!-- Weather alert pill for PhoneBox's "Custom HTML" widget, made for a tile one row high and half the screen wide.
+     Fed by nws-alerts-push.py through the pushed values "wx-alert" (headline) and "wx-alerts" (every active alert).
+     Line one is the most serious alert and when it ends; line two lists the others. Text shrinks to fit rather than
+     being cut off. Amber for a watch or advisory, red for a warning, quiet when there is nothing. Apply with apply.py. -->
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { font-family: Roboto, "Segoe UI", system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  #pill { height: 100%; display: flex; align-items: center; gap: 11vh; padding: 0 16vh; border-radius: 30vh; overflow: hidden;
+    border: 1.5vh solid transparent; color: #7f8a99; }
+  #pill.warn { background: rgba(251, 191, 36, 0.10); border-color: rgba(251, 191, 36, 0.55); color: #fbbf24; }
+  #pill.error { background: rgba(248, 113, 113, 0.14); border-color: #f87171; color: #f87171; }
+  #dot { flex: none; width: 12vh; height: 12vh; border-radius: 50%; background: currentColor; }
+  #text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3vh; }
+  .line { white-space: nowrap; overflow: hidden; }
+  #one { font-size: 30vh; line-height: 1.1; }
+  #head { font-weight: 700; }
+  #until { color: #dfe6ee; margin-left: 4vh; font-size: 0.8em; }
+  #two { font-size: 21vh; line-height: 1.1; color: #c2ccd8; }
+  #pill.none #one { font-size: 24vh; }
+  #pill.none #head { font-weight: 400; }
+  #pill.none #until { color: #5d6877; }
+</style>
+<div id="pill" class="none"><i id="dot"></i>
+  <div id="text">
+    <div class="line" id="one"><span id="head">Weather alerts</span><span id="until">no data yet</span></div>
+    <div class="line" id="two" hidden></div>
+  </div>
+</div>
+<script>
+(function () {
+  var pill = document.getElementById('pill'), one = document.getElementById('one'), two = document.getElementById('two');
+  var head = document.getElementById('head'), until = document.getElementById('until');
+  var BASE = { one: 30, two: 21, quiet: 24 }; // font sizes in vh
+
+  // Shrink a line's type until its text fits its width; below the floor it is allowed to clip.
+  function fit(line, size, floor) {
+    line.style.fontSize = size + 'vh';
+    while (line.scrollWidth > line.clientWidth + 1 && size > floor) { size -= 1; line.style.fontSize = size + 'vh'; }
+  }
+
+  function draw(all) {
+    var top = all && all['wx-alert'] && all['wx-alert'].data, list = all && all['wx-alerts'] && all['wx-alerts'].data;
+    two.hidden = true; two.textContent = '';
+    if (!top) { pill.className = 'none'; head.textContent = 'Weather alerts'; until.textContent = 'no data yet'; fit(one, BASE.quiet, 14); return; }
+    var level = top.level === 'error' ? 'error' : top.level === 'warn' ? 'warn' : 'none';
+    pill.className = level;
+    head.textContent = String(top.value || '');
+    if (level === 'none') { until.textContent = String(top.sub || ''); fit(one, BASE.quiet, 14); return; }
+
+    var items = (list && list.items) || [];
+    until.textContent = items.length ? String(items[0].value || '') : String(top.sub || '');
+    var others = items.slice(1).map(function (a) { return String(a.label || '') + ' ' + String(a.value || ''); });
+    if (others.length) { two.textContent = 'Also: ' + others.join('  ·  '); two.hidden = false; }
+    fit(one, BASE.one, 18);
+    if (!two.hidden) fit(two, BASE.two, 13);
+  }
+
+  var last = null;
+  phonebox.on('push', function (all) { last = all; draw(all); });
+  addEventListener('resize', function () { draw(last); });
+  draw(null);
+})();
+</script>

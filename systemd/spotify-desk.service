@@ -1,0 +1,14 @@
+[Unit]
+Description=Spotify desktop app for the desk panel (mirrors playback on other devices; restarts itself)
+# The panel's music bar reads "now playing" from this app through playerctl. Without it the bar says
+# "Nothing playing". It needs the desktop session, so early starts at boot may fail; it keeps retrying.
+After=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/spotify
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

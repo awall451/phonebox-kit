@@ -1,0 +1,10 @@
+[Unit]
+Description=Check National Weather Service alerts every two minutes
+
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=120s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

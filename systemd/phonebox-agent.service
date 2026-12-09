@@ -1,0 +1,16 @@
+[Unit]
+Description=PhoneBox agent for the desk panel (restarts itself)
+# The agent updates itself and then exits with status 75, expecting whatever started it to start it again.
+# Started by hand it stays down after an update and every screen shows "PC not connected".
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=%h/.local/share/PhoneBox/app/PhoneBoxAgent
+# Pushed values live in the agent's memory and are gone after a restart. Ask the feeders to push again once it
+# is listening, instead of waiting for their timers. Feeders that are not installed are skipped.
+ExecStartPost=-/bin/sh -c 'sleep 10; systemctl --user start --no-block phonebox-nws.service phonebox-buddy.service phonebox-spdevices.service'
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

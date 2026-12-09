@@ -1,0 +1,70 @@
+<!-- "Playing on" strip for PhoneBox's "Custom HTML" widget, made for a tile one row high and about five columns wide,
+     above the player on the Music page. One button per Spotify device; the one playing is lit. Tapping another
+     moves playback there.
+
+     Data: the pushed value "sp-devices" from spotify-devices.py: {devices: [{n, name, type, active}], note?}.
+     Tap: phonebox.run('sp-device', n), a shortcut apply.py adds, which runs `spotify-devices.py move <n>`;
+     that script pushes the new list when Spotify has answered. Tapping the label refreshes the list (n = 0). -->
+<style>
+  html, body { height: 100%; margin: 0; background: transparent; overflow: hidden;
+    font-family: Roboto, "Noto Sans", system-ui, sans-serif; color: #e9edf3;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #box { height: 100%; display: flex; align-items: center; gap: 5vh; padding: 0 6vh; box-sizing: border-box; }
+  #label { flex: none; font-size: 11vh; letter-spacing: .16em; text-transform: uppercase; color: #8b93a3; font-weight: 500;
+    line-height: 1.25; padding: 10vh 0; }
+  #list { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 4vh; overflow: hidden; }
+  button { all: unset; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 4vh; height: 60vh; padding: 0 7vh 0 6vh;
+    box-sizing: border-box; border-radius: 31vh; border: 1px solid #333a47; background: rgba(255, 255, 255, .04); cursor: pointer; }
+  button svg { flex: none; width: 22vh; height: 22vh; fill: #aab2c0; }
+  button span { font-size: 20vh; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c9d1dc; }
+  button:active { background: rgba(255, 255, 255, .12); }
+  button.on { background: #1db954; border-color: #1db954; }
+  button.on span { color: #08130c; font-weight: 700; }
+  button.on svg { fill: #08130c; }
+  button.wait { border-color: #1db954; }
+  button.wait span { color: #1db954; }
+  #note { flex: 1 1 0; min-width: 30%; font-size: 15vh; color: #8b93a3; line-height: 1.2; }
+  #box.alert #note { color: #f0b429; }
+</style>
+<div id="box"><div id="label">Playing<br>on</div><div id="list"></div><div id="note"></div></div>
+<script>
+(function () {
+  var ICON = {
+    Computer: 'M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-6v2h3v1.5H7V19h3v-2H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm.8 1.8v8.4h14.4V6.8z',
+    Smartphone: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 3v13h8V5zm4 14.2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z',
+    Speaker: 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm5 3.2a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zm0 5.3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2.2a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6z',
+    TV: 'M3 4h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm.8 1.8v10.4h16.4V5.8zM7 19.5h10V21H7z'
+  };
+  ICON.Tablet = ICON.Smartphone; ICON.AVR = ICON.Speaker; ICON.STB = ICON.TV; ICON.CastAudio = ICON.Speaker; ICON.CastVideo = ICON.TV;
+  var $ = function (id) { return document.getElementById(id); };
+  var waiting = 0, waitUntil = 0, last = null;
+
+  function draw(data) {
+    last = data;
+    var list = $('list'), rows = (data && data.devices) || [];
+    if (rows.some(function (r) { return r.active && r.n === waiting; }) || Date.now() > waitUntil) waiting = 0;
+    list.textContent = '';
+    rows.forEach(function (r) {
+      var b = document.createElement('button'), s = document.createElement('span');
+      b.className = r.active ? 'on' : (r.n === waiting ? 'wait' : '');
+      b.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + (ICON[r.type] || ICON.Speaker) + '"/></svg>';
+      s.textContent = r.name; b.appendChild(s);
+      b.onclick = function () {
+        if (r.active || !window.phonebox) return;
+        waiting = r.n; waitUntil = Date.now() + 8000; draw(last);
+        phonebox.run('sp-device', r.n);
+      };
+      list.appendChild(b);
+    });
+    var note = (data && data.note) || (!data ? 'No device list yet.' : !rows.length ? 'Spotify sees no device. Open it on one.' : '');
+    $('note').textContent = note; $('note').style.display = note ? '' : 'none';
+    list.style.display = rows.length ? '' : 'none';
+    $('box').className = data && data.note ? 'alert' : '';
+  }
+
+  $('label').onclick = function () { if (window.phonebox) phonebox.run('sp-device', 0); };
+  if (window.phonebox) phonebox.on('push', function (all) { var d = all && all['sp-devices']; draw(d ? d.data : null); });
+  setInterval(function () { if (waiting && Date.now() > waitUntil) draw(last); }, 1000);
+  draw(null);
+})();
+</script>

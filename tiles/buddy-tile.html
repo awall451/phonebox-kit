@@ -1,0 +1,249 @@
+<!-- Desk buddy for PhoneBox's "Custom HTML" widget, made for a wide tile (about 7 columns by 4 rows).
+     Left: an ASCII animal whose mood follows the Claude Code sessions on this computer.
+     Right: its name and level, three bars (fed, mood, energy) and the latest session activity.
+
+     Data: PhoneBox's own 'work' feed (sessions), and up to two pushed values, each optional:
+       "buddy"   level and fed, from feeders/buddy-push.py
+       an inbox  {total: N}, "N things are waiting for you", pushed by a feeder of your own under a key you
+                 name in the config ([buddy] inbox_key); it lowers the mood bar, and total 0 shows "All clear"
+     Each part hides itself when its data is missing.
+
+     The animal comes from https://github.com/anthropics/claude-desktop-buddy
+     Copyright 2026 Anthropic, PBC. MIT licence; full text in third-party/claude-desktop-buddy.LICENSE.
+     The level / fed / mood / energy idea is theirs too; how each is worked out here is ours (see README).
+     apply.py replaces the BUDDY_DATA marker below with one species from
+     third-party/claude-desktop-buddy-species.json plus the pet's name. A species is the firmware's seven state
+     functions translated to JavaScript (third-party/parse_buddies.py); each draws one tick of its animation
+     through the four buddy* calls below, which do here on a canvas what src/buddy.cpp does on the device's
+     135-pixel-wide screen at 1x: 6x8 pixel character cells, each sprite row centred, particles on top. -->
+<style>
+  html, body { height: 100%; margin: 0; background: transparent; overflow: hidden;
+    font-family: Roboto, "Noto Sans", system-ui, sans-serif; color: #e9edf3; -webkit-user-select: none; user-select: none; }
+  /* The animal's canvas is sized by the script to exactly the area this species ever draws in (body, hops,
+     shakes and particles), so nothing of it can reach the words beside it. */
+  #box { height: 100%; display: flex; align-items: center; gap: 3vh; padding: 0 3vh 0 1vh; box-sizing: border-box; }
+  #petcol { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 0; }
+  #pet { display: block; }
+  #mood { font-size: 9vh; font-weight: 500; line-height: 1.1; }
+  #sub { font-size: 5.8vh; color: #8b93a3; line-height: 1.35; white-space: nowrap; }
+  #box.alert #mood { color: #f0b429; }
+
+  #side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4.2vh; }
+  #head { display: flex; align-items: baseline; justify-content: space-between; gap: 2vh; }
+  #name { font-size: 10.5vh; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #level { font-size: 5.8vh; font-weight: 500; letter-spacing: .12em; white-space: nowrap; }
+  #xp { height: 1.5vh; border-radius: 1vh; background: #2b303b; margin-top: -2.2vh; overflow: hidden; }
+  #xpfill { height: 100%; width: 0; }
+  .bars { display: flex; flex-direction: column; gap: 3.4vh; }
+  .bar { display: flex; align-items: center; gap: 2.4vh; }
+  .bar label { flex: 0 0 24vh; font-size: 4.9vh; letter-spacing: .14em; color: #8b93a3; }
+  .pips { flex: 1; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 1.1vh; }
+  .pips i { height: 5.6vh; border-radius: 1.2vh; background: #2b303b; }
+  #log { display: flex; flex-direction: column; gap: 2.2vh; border-top: 1px solid #232834; padding-top: 3.6vh; }
+  .line { display: flex; justify-content: space-between; gap: 2vh; font-size: 5.9vh; line-height: 1.2; }
+  .line span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .line span:last-child { color: #8b93a3; white-space: nowrap; }
+  .line.old { color: #8b93a3; }
+</style>
+<div id="box">
+  <div id="petcol"><canvas id="pet"></canvas><div id="mood"></div><div id="sub"></div></div>
+  <div id="side">
+    <div id="head"><span id="name"></span><span id="level"></span></div>
+    <div id="xp"><div id="xpfill"></div></div>
+    <div class="bars">
+      <div class="bar" id="fedRow"><label>FED</label><div class="pips" id="fed"></div></div>
+      <div class="bar"><label>MOOD</label><div class="pips" id="moodBar"></div></div>
+      <div class="bar"><label>ENERGY</label><div class="pips" id="energy"></div></div>
+    </div>
+    <div id="log"></div>
+  </div>
+</div>
+<script>
+(function () {
+  var TICK_MS = 200;                         // same beat as the original firmware
+  var NIGHT = { from: 0.5, to: 7.5 };        // hours; matches the panel's night mode
+  var LABEL = { sleep: 'Asleep', idle: 'All quiet', busy: 'Busy', attention: 'Needs you',
+                celebrate: 'Done', dizzy: 'Uh oh', heart: 'All clear' };
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---- the firmware's drawing surface (src/buddy.cpp, 1x scale), in its own pixel units ----
+  var BUDDY_X_CENTER = 67, BUDDY_CANVAS_W = 135, BUDDY_Y_BASE = 30, BUDDY_Y_OVERLAY = 6, BUDDY_CHAR_W = 6, BUDDY_CHAR_H = 8;
+  var BUDDY_BG = 0x0000, BUDDY_HEART = 0xF810, BUDDY_DIM = 0x8410, BUDDY_YEL = 0xFFE0, BUDDY_WHITE = 0xFFFF,
+      BUDDY_CYAN = 0x07FF, BUDDY_GREEN = 0x07E0, BUDDY_PURPLE = 0xA01F, BUDDY_RED = 0xF800, BUDDY_BLUE = 0x041F;
+  var UNIT_VH = 1.03;                        // one firmware pixel, in hundredths of the tile's height
+  var FONT = '700 10px "Roboto Mono", "Droid Sans Mono", "Cutive Mono", monospace';
+  var pen = { x: 0, y: 0, color: BUDDY_WHITE };
+  var ctx = null, view = null, measuring = null, fitted = '';
+
+  function css565(v) { return 'rgb(' + Math.round(((v >> 11) & 31) * 255 / 31) + ',' + Math.round(((v >> 5) & 63) * 255 / 63) + ',' + Math.round((v & 31) * 255 / 31) + ')'; }
+  // One run of characters starting at firmware pixel (x, y), a cell per character. `wipe` clears each cell first,
+  // as the device does for particles (they are printed with a background), so a particle hides what is behind it.
+  function put(text, x, y, color, wipe) {
+    for (var i = 0; i < text.length; i++, x += BUDDY_CHAR_W) {
+      var ch = text.charAt(i);
+      if (measuring) {
+        if (ch !== ' ') { measuring.x0 = Math.min(measuring.x0, x); measuring.x1 = Math.max(measuring.x1, x + BUDDY_CHAR_W);
+                          measuring.y0 = Math.min(measuring.y0, y); measuring.y1 = Math.max(measuring.y1, y + BUDDY_CHAR_H); }
+        continue;
+      }
+      if (wipe) ctx.clearRect(x, y, BUDDY_CHAR_W, BUDDY_CHAR_H);
+      if (ch === ' ') continue;
+      ctx.fillStyle = css565(color);
+      ctx.fillText(ch, x + BUDDY_CHAR_W / 2, y + BUDDY_CHAR_H - 1);
+    }
+  }
+  function buddyPrintSprite(lines, n, yOffset, color, xOff) {
+    for (var i = 0; i < n; i++) {
+      var x = BUDDY_X_CENTER - Math.floor(lines[i].length * BUDDY_CHAR_W / 2) + (xOff || 0);   // each row centred by its own length
+      put(lines[i], x, BUDDY_Y_BASE + yOffset + i * BUDDY_CHAR_H, color, false);
+    }
+  }
+  function buddySetCursor(x, y) { pen.x = x; pen.y = y; }
+  function buddySetColor(c) { pen.color = c; }
+  function buddyPrint(s) { put(s, pen.x, pen.y, pen.color, true); pen.x += s.length * BUDDY_CHAR_W; }
+
+  var BUDDY = /*BUDDY_DATA*/null;
+  var sessions = null, inbox = null, fedData = null, wasWorking = {}, celebrateUntil = 0;
+  var started = Date.now(), drawnTick = -1, drawnMood = '', slowAt = 0;
+  var color = (BUDDY && BUDDY.color) || '#e8825a';
+  var INBOX_KEY = (BUDDY && BUDDY.inboxKey) || '', INBOX_LABEL = (BUDDY && BUDDY.inboxLabel) || 'waiting';
+
+  // The area this species draws in, found by running every state through a few minutes of ticks without drawing.
+  function measure() {
+    measuring = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9 };
+    for (var k in BUDDY.states) for (var t = 0; t < 1200; t++) BUDDY.states[k](t);
+    view = { x: measuring.x0 - 1, y: Math.max(-2, measuring.y0 - 1), w: measuring.x1 - measuring.x0 + 2, h: 0 };
+    view.h = measuring.y1 + 1 - view.y;
+    measuring = null;
+  }
+  function size() { return window.innerHeight + 'x' + (window.devicePixelRatio || 1); }
+  function fit() {
+    var unit = UNIT_VH * window.innerHeight / 100, ratio = window.devicePixelRatio || 1, c = $('pet');
+    fitted = size();
+    c.style.width = view.w * unit + 'px'; c.style.height = view.h * unit + 'px';
+    c.width = Math.round(view.w * unit * ratio); c.height = Math.round(view.h * unit * ratio);
+    ctx = c.getContext('2d');
+    ctx.setTransform(c.width / view.w, 0, 0, c.height / view.h, 0, 0);
+    ctx.translate(-view.x, -view.y);
+    ctx.font = FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    drawnTick = -1;
+  }
+  function pet(m, tick) {
+    if (!BUDDY || !ctx || (tick === drawnTick && m === drawnMood)) return;
+    drawnTick = tick; drawnMood = m;
+    ctx.clearRect(view.x, view.y, view.w, view.h);
+    (BUDDY.states[m] || BUDDY.states.idle)(tick);
+  }
+
+  ['fed', 'moodBar', 'energy'].forEach(function (id) { for (var i = 0; i < 10; i++) $(id).appendChild(document.createElement('i')); });
+  function pips(id, n, col) { var k = $(id).children; n = Math.max(0, Math.min(10, Math.round(n))); for (var i = 0; i < 10; i++) k[i].style.background = i < n ? col : '#2b303b'; }
+
+  function counts() {
+    var c = { busy: 0, waiting: 0, error: 0, total: 0 };
+    (sessions || []).forEach(function (s) {
+      c.total++;
+      if (s.waitingFor || s.status === 'waiting') c.waiting++;
+      else if (s.status === 'busy' || s.status === 'working') c.busy++;
+      else if (s.status === 'error') c.error++;
+    });
+    return c;
+  }
+
+  function hour() { var n = new Date(); return n.getHours() + n.getMinutes() / 60; }
+  function asleepNow(c) { var h = hour(); return !c.busy && !c.waiting && h >= NIGHT.from && h < NIGHT.to; }
+
+  function mood(c) {
+    if (c.waiting) return 'attention';       // a session is asking for approval or input
+    if (c.error) return 'dizzy';
+    if (Date.now() < celebrateUntil) return 'celebrate';
+    if (c.busy) return 'busy';
+    if (asleepNow(c)) return 'sleep';
+    if (inbox && inbox.total === 0) return 'heart';
+    return 'idle';
+  }
+
+  function sub(c) {
+    var parts = [];
+    if (c.waiting) parts.push(c.waiting + ' asking');
+    if (c.busy) parts.push(c.busy + ' working');
+    if (inbox && typeof inbox.total === 'number' && inbox.total > 0) parts.push(inbox.total + ' ' + INBOX_LABEL);
+    if (!parts.length) parts.push(sessions ? c.total + ' sessions idle' : 'no session data');
+    return parts.join(' · ');
+  }
+
+  // Mood bar: full when nothing waits on you; one pip less per thing in the inbox, three less per session asking or in error.
+  function moodPips(c) { return 10 - (inbox && typeof inbox.total === 'number' ? inbox.total : 0) - 3 * c.waiting - 3 * c.error; }
+  // Energy bar: a day curve. Full at wake-up (07:30), running down to 2 by bedtime (00:30), refilling overnight.
+  function energyPips() {
+    var h = hour(), day = 24 - NIGHT.to + NIGHT.from;
+    if (h >= NIGHT.from && h < NIGHT.to) return 2 + 8 * (h - NIGHT.from) / (NIGHT.to - NIGHT.from);
+    var awake = h >= NIGHT.to ? h - NIGHT.to : h + 24 - NIGHT.to;
+    return 10 - 8 * awake / day;
+  }
+
+  function ago(ms) { var m = Math.floor((Date.now() - ms) / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min' : m < 1440 ? Math.floor(m / 60) + ' h' : Math.floor(m / 1440) + ' d'; }
+  function log() {
+    var box = $('log'); box.textContent = '';
+    (sessions || []).slice().sort(function (a, b) { return (b.since || 0) - (a.since || 0); }).slice(0, 3).forEach(function (s) {
+      var what = s.waitingFor || s.status === 'waiting' ? 'asking' : s.status === 'busy' || s.status === 'working' ? 'working' : s.status === 'error' ? 'error' : 'idle';
+      var row = document.createElement('div'), a = document.createElement('span'), b = document.createElement('span');
+      row.className = 'line' + (what === 'idle' ? ' old' : '');
+      // the name on the left can be cut short; what it is doing and since when always fits on the right
+      // kept short so the name gets the room: an active session says what it is doing, an idle one (greyed) only how long ago
+      a.textContent = s.name || s.project || 'session'; b.textContent = what === 'idle' ? (s.since ? ago(s.since) : 'idle') : what;
+      row.appendChild(a); row.appendChild(b); box.appendChild(row);
+    });
+    box.style.display = sessions && sessions.length ? '' : 'none';
+  }
+
+  function working(s) { return !s.waitingFor && (s.status === 'busy' || s.status === 'working'); }
+  // "Done" is for a session that was working and is now idle. Not for one that stopped to ask (that is
+  // "Needs you"), went into error, or disappeared from the list.
+  function noteFinished() {
+    var now = {};
+    (sessions || []).forEach(function (s) {
+      var id = s.id || s.name; if (!id) return;
+      now[id] = working(s);
+      if (wasWorking[id] && !now[id] && !s.waitingFor && s.status !== 'waiting' && s.status !== 'error') celebrateUntil = Date.now() + 20000;
+    });
+    wasWorking = now;
+  }
+
+  // The animal: redrawn only when the tick or the mood changes. The tick is read off the clock, so a late or
+  // bunched-up timer cannot slow the animation down or make it stutter forward.
+  function draw() {
+    var c = counts(), m = mood(c), tick = Math.floor((Date.now() - started) / TICK_MS);
+    if (BUDDY && fitted !== size()) fit();   // the tile can start with no height yet, and can be resized
+    pet(m, tick);
+    if ($('mood').textContent !== LABEL[m]) $('mood').textContent = LABEL[m];
+    var line = sub(c); if ($('sub').textContent !== line) $('sub').textContent = line;
+    var cls = (m === 'attention' || m === 'dizzy') ? 'alert' : ''; if ($('box').className !== cls) $('box').className = cls;
+    if (Date.now() - slowAt >= 1000) slow(c);  // the rest changes slowly: once a second is plenty
+  }
+  function slow(c) {
+    slowAt = Date.now();
+    $('name').textContent = (BUDDY && BUDDY.name) || 'Buddy';
+    var has = fedData && typeof fedData.level === 'number';
+    $('level').textContent = has ? 'LEVEL ' + fedData.level : ''; $('level').style.color = color;
+    $('xp').style.visibility = has ? '' : 'hidden'; $('xpfill').style.background = color;
+    if (has) $('xpfill').style.width = Math.round(100 * (fedData.into || 0)) + '%';
+    $('fedRow').style.display = has ? '' : 'none';
+    if (has) pips('fed', fedData.fed, color);
+    pips('moodBar', moodPips(c), '#e9edf3');
+    pips('energy', energyPips(), '#4cc9f0');
+    log();
+  }
+
+  if (window.phonebox) {
+    phonebox.on('work', function (w) { sessions = w && w.sessions ? w.sessions : null; noteFinished(); slowAt = 0; draw(); });
+    phonebox.on('push', function (all) {
+      var z = all && INBOX_KEY ? all[INBOX_KEY] : null, b = all && all.buddy;
+      inbox = z ? z.data : null; fedData = b ? b.data : null; slowAt = 0; draw();
+    });
+  }
+  if (BUDDY) measure();
+  else $('mood').textContent = '(no buddy data)';
+  setInterval(draw, TICK_MS / 4);
+  draw();
+})();
+</script>

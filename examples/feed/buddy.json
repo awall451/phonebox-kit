@@ -1,0 +1,55 @@
+{
+ "work": [
+  {
+   "sessions": [
+    {
+     "id": "a",
+     "name": "Refactor the importer",
+     "status": "busy",
+     "since": 0
+    },
+    {
+     "id": "b",
+     "name": "Write release notes",
+     "status": "busy"
+    },
+    {
+     "id": "c",
+     "name": "Flaky test hunt",
+     "status": "idle",
+     "since": 0
+    }
+   ]
+  },
+  {
+   "sessions": [
+    {
+     "id": "a",
+     "name": "Refactor the importer",
+     "status": "idle",
+     "since": 0
+    },
+    {
+     "id": "b",
+     "name": "Write release notes",
+     "status": "busy"
+    },
+    {
+     "id": "c",
+     "name": "Flaky test hunt",
+     "status": "idle",
+     "since": 0
+    }
+   ]
+  }
+ ],
+ "push": {
+  "buddy": {
+   "data": {
+    "level": 12,
+    "into": 0.42,
+    "fed": 7
+   }
+  }
+ }
+}

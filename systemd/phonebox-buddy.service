@@ -1,0 +1,7 @@
+[Unit]
+Description=Push the desk buddy's level and fed bar to the PhoneBox desk panel
+
+[Service]
+Type=oneshot
+EnvironmentFile=@ENV@
+ExecStart=/usr/bin/python3 -B @SRC@/feeders/buddy-push.py

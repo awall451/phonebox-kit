@@ -1,0 +1,7 @@
+[Unit]
+Description=Update the desk panel's playlist buttons from Spotify
+
+[Service]
+Type=oneshot
+EnvironmentFile=@ENV@
+ExecStart=/usr/bin/python3 -B @SRC@/feeders/spotify-playlists-sync.py sync
