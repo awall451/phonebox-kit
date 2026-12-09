@@ -1,0 +1,313 @@
+<!-- Ziggurat tile for PhoneBox's "Custom HTML" widget, made for a whole page (12 by 6). Fed by ziggurat-push.py
+     through the pushed value "zig". Ziggurat: https://github.com/awall451/ziggurat
+     Two views: the team list, and a team's latest agent tree (tap its row). Apply with apply.py.
+     The tree copies the Ziggurat console's own topology page: its layout rules (console/src/lib/layout.js),
+     shapes, colours and icons (Graph.svelte, Icon.svelte), with text set larger for a small screen. -->
+<style>
+  :root { --u: calc(100vw / 680); }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { background-color: #050b17; background-image: radial-gradient(#12305a calc(1 * var(--u)), transparent calc(1 * var(--u)));
+    background-size: calc(22 * var(--u)) calc(22 * var(--u)); color: #dcefff; font-family: Roboto, "Segoe UI", system-ui, sans-serif;
+    line-height: 1.3; -webkit-user-select: none; user-select: none; }
+  .v { height: 100%; display: grid; grid-template-rows: auto 1fr; }
+  .v.topo { grid-template-rows: auto 1fr auto; }
+  [hidden] { display: none !important; }
+  .m { font-family: "Roboto Mono", "Droid Sans Mono", monospace; }
+  .dim { color: #6f93bb; } .soft { color: #8fb3d9; } .ink { color: #fff; } .warn { color: #fbbf24; } .good { color: #4ade80; } .cy { color: #4fd8ff; } .bad { color: #f87171; }
+  .f11 { font-size: calc(11 * var(--u)); } .f12 { font-size: calc(12 * var(--u)); } .f13 { font-size: calc(13 * var(--u)); } .f15 { font-size: calc(15 * var(--u)); }
+  .f16 { font-size: calc(16 * var(--u)); } .f18 { font-size: calc(18 * var(--u)); } .f20 { font-size: calc(20 * var(--u)); }
+  .b { font-weight: 700; }
+
+  .topbar { background: #071225; border-bottom: calc(1 * var(--u)) solid #1b4470; display: flex; align-items: center; gap: calc(12 * var(--u)); padding: calc(7 * var(--u)) calc(14 * var(--u)); min-width: 0; }
+  .logo { display: flex; flex-direction: column; align-items: center; gap: calc(2 * var(--u)); }
+  .logo i { display: block; height: calc(4 * var(--u)); background: #4fd8ff; border-radius: calc(1 * var(--u)); }
+  .sep { width: calc(1 * var(--u)); align-self: stretch; background: #1b4470; }
+  .badge { background: #fbbf24; color: #050b17; border-radius: calc(8 * var(--u)); padding: calc(1 * var(--u)) calc(10 * var(--u)); font-weight: 700; }
+  .badge.zero { background: #4ade80; }
+  .right { margin-left: auto; display: flex; align-items: baseline; gap: calc(14 * var(--u)); white-space: nowrap; }
+
+  .rows { display: grid; grid-auto-rows: 1fr; gap: calc(6 * var(--u)); padding: calc(8 * var(--u)) calc(12 * var(--u)) calc(10 * var(--u)); min-height: 0; }
+  .row { background: rgba(12, 30, 60, 0.82); border: calc(1 * var(--u)) solid #1b4470; border-radius: calc(12 * var(--u)); display: grid;
+    grid-template-columns: auto 1fr 0.8fr 1.05fr 2.2fr; align-items: center; gap: calc(14 * var(--u)); padding: 0 calc(14 * var(--u)) 0 calc(10 * var(--u)); min-height: 0; min-width: 0; }
+  .row > div { min-width: 0; }
+  .row.needs { border-color: #fbbf24; }
+  .row.broken { border-color: #f87171; }
+  .row.tap:active { border-color: #4fd8ff; background: rgba(20, 50, 95, 0.9); }
+  .av { flex: none; width: calc(38 * var(--u)); height: calc(38 * var(--u)); border-radius: calc(9 * var(--u)); display: flex; align-items: center; justify-content: center;
+    color: #050b17; font-weight: 700; font-size: calc(21 * var(--u)); line-height: 1; }
+  .av.sm { width: calc(26 * var(--u)); height: calc(26 * var(--u)); font-size: calc(15 * var(--u)); border-radius: calc(6 * var(--u)); }
+  .dot { display: inline-block; width: calc(7 * var(--u)); height: calc(7 * var(--u)); border-radius: 50%; background: #6f93bb; margin-right: calc(5 * var(--u)); }
+  .dot.run { background: #4ade80; } .dot.bad { background: #f87171; }
+  .bar { height: calc(7 * var(--u)); border-radius: calc(4 * var(--u)); background: #12305a; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #4fd8ff; }
+  .w { text-align: right; }
+  .clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rows.many .f20 { font-size: calc(16 * var(--u)); } .rows.many .f15 { font-size: calc(13 * var(--u)); }
+  .rows.many .av { width: calc(28 * var(--u)); height: calc(28 * var(--u)); font-size: calc(16 * var(--u)); }
+
+  .back { white-space: nowrap; background: #0a1a33; border: calc(1 * var(--u)) solid #1b4470; color: #4fd8ff; border-radius: calc(8 * var(--u)); padding: calc(4 * var(--u)) calc(12 * var(--u)); font: inherit; font-size: calc(14 * var(--u)); }
+  .back:active { border-color: #4fd8ff; }
+  .canvas { min-height: 0; padding: calc(6 * var(--u)) calc(8 * var(--u)) 0; }
+  .pane { height: 100%; background: rgba(12, 30, 60, 0.72); border: calc(1 * var(--u)) solid #1b4470; border-radius: calc(12 * var(--u)); padding: calc(4 * var(--u)); }
+  .pane svg { width: 100%; height: 100%; display: block; }
+  .legend { display: flex; justify-content: space-between; align-items: baseline; gap: calc(12 * var(--u)); padding: calc(5 * var(--u)) calc(14 * var(--u)) calc(7 * var(--u)); white-space: nowrap; }
+  .empty { display: flex; align-items: center; justify-content: center; text-align: center; padding: calc(20 * var(--u)); }
+</style>
+
+<div class="v" id="list">
+  <div class="topbar">
+    <span class="logo"><i style="width:calc(10*var(--u))"></i><i style="width:calc(17*var(--u))"></i><i style="width:calc(24*var(--u))"></i></span>
+    <span class="f20 ink b">Ziggurat</span>
+    <span class="sep"></span>
+    <span class="badge f16" id="count">–</span><span class="f15 ink" id="countWord">waiting on you</span>
+    <span class="right"><span class="f12 soft" id="totals"></span><span class="m f12 dim" id="stamp"></span></span>
+  </div>
+  <div class="rows" id="rows"><div class="empty f15 dim">No data from Ziggurat yet</div></div>
+</div>
+
+<div class="v topo" id="topo" hidden>
+  <div class="topbar">
+    <button class="back" id="back" type="button">‹ Teams</button>
+    <span class="av sm" id="tAv"></span>
+    <span class="f18 ink b" id="tName" style="white-space:nowrap"></span><span class="f13" id="tState" style="white-space:nowrap"></span>
+    <span class="right"><span class="m f12 dim" id="tStamp"></span></span>
+  </div>
+  <div class="canvas"><div class="pane"><svg id="svg" preserveAspectRatio="xMidYMid meet"></svg></div></div>
+  <div class="legend f12"><span id="tLegend" class="clip"></span><span class="m soft" id="tTotals"></span></div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  var data = null, openId = null;
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function money(n) { return '$' + Math.round(n || 0).toLocaleString('en-US'); }
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function clock(sec) { var d = new Date(sec * 1000); return two(d.getHours()) + ':' + two(d.getMinutes()); }
+  function when(iso) { // "15:04" today, "Fri 08:20" on another day
+    var d = new Date(iso), now = new Date(); if (isNaN(d)) return '';
+    var same = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    return (same ? '' : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ') + two(d.getHours()) + ':' + two(d.getMinutes());
+  }
+  function span(a, b) { // "2h 15m", "4m", "32s" between two ISO times
+    var s = Math.round((new Date(b) - new Date(a)) / 1000); if (!isFinite(s) || s < 0) return '';
+    return s >= 3600 ? Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm' : s >= 60 ? Math.floor(s / 60) + 'm' : s + 's';
+  }
+  function cut(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, Math.max(1, n - 1)) + '…' : s; }
+  function textOn(hex) { // dark or light letter on a team colour
+    var m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '#050b17';
+    var n = parseInt(m[1], 16), l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+    return l > 0.45 ? '#050b17' : '#ffffff';
+  }
+  function avatar(node, team) { node.textContent = (team.name || '?').charAt(0).toUpperCase(); node.style.background = team.accent; node.style.color = textOn(team.accent); }
+
+  // ---------------------------------------------------------------- team list
+  function order(teams) {
+    var rank = function (t) { return (t.state === 'halted' || t.state === 'unreachable') ? 0 : t.waiting ? 1 : t.state === 'running' ? 2 : 3; };
+    return teams.map(function (t, i) { return [t, i]; }).sort(function (a, b) { return rank(a[0]) - rank(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; });
+  }
+
+  function renderList() {
+    var rows = $('rows'); rows.textContent = '';
+    if (!data || data.error || !data.teams) {
+      $('count').textContent = '!'; $('count').className = 'badge f16'; $('countWord').textContent = 'no data';
+      $('totals').textContent = ''; $('stamp').textContent = data && data.at ? clock(data.at) : '';
+      rows.className = 'rows'; rows.appendChild(el('div', 'empty f15 ' + (data && data.error ? 'bad' : 'dim'), data && data.error ? data.error : 'No data from Ziggurat yet'));
+      return;
+    }
+    $('count').textContent = data.total; $('count').className = 'badge f16' + (data.total ? '' : ' zero');
+    $('countWord').textContent = data.total ? 'waiting on you' : 'all clear';
+    $('totals').textContent = '24 h ' + money(data.spend24) + ' · ' + data.cycles24 + ' cycles · ' + data.merged24 + ' merged' + (data.failed24 ? ' · ' + data.failed24 + ' failed' : '');
+    $('stamp').textContent = clock(data.at);
+    rows.className = 'rows' + (data.teams.length > 6 ? ' many' : '');
+
+    order(data.teams).forEach(function (t) {
+      var broken = t.state === 'halted' || t.state === 'unreachable', running = t.state === 'running';
+      var row = el('div', 'row' + (broken ? ' broken' : t.waiting ? ' needs' : '') + (t.topology ? ' tap' : ''));
+      var av = el('span', 'av'); avatar(av, t); row.appendChild(av);
+
+      var who = el('div'); who.appendChild(el('div', 'f20 ink b clip', t.name));
+      var st = el('div', 'f12 ' + (broken ? 'bad' : running ? 'good' : 'dim')); st.appendChild(el('i', 'dot' + (broken ? ' bad' : running ? ' run' : ''))); st.appendChild(document.createTextNode(t.state)); who.appendChild(st);
+      row.appendChild(who);
+
+      var cyc = el('div'), bar = el('div', 'bar'), fill = el('i');
+      fill.style.width = (t.cap ? Math.min(100, 100 * (t.today || 0) / t.cap) : 0) + '%'; bar.appendChild(fill); cyc.appendChild(bar);
+      var cl = el('div', 'f12 soft clip', (t.today == null ? '–' : t.today) + (t.cap ? ' / ' + t.cap : '') + ' today'); cl.style.marginTop = 'calc(4 * var(--u))'; cyc.appendChild(cl);
+      row.appendChild(cyc);
+
+      var day = el('div', 'f12 ' + (t.cycles24 ? 'soft' : 'dim') + ' clip');
+      if (t.cycles24) { day.appendChild(el('span', 'f16 ink b', money(t.cost24))); day.appendChild(document.createTextNode(' · ' + t.merged24 + ' merged')); } else day.textContent = 'no runs';
+      row.appendChild(day);
+
+      var wait = el('div', 'w f15 ' + (t.waiting ? 'warn' : 'dim'), t.waiting ? t.waitingText : 'clear'); // may wrap to two lines
+      if (t.topology) wait.appendChild(el('span', t.topology.live ? 'cy' : 'dim', t.topology.live ? ' · topology ›' : ' · last cycle ›'));
+      row.appendChild(wait);
+
+      if (t.topology) row.addEventListener('click', function () { openId = t.id; show(); });
+      rows.appendChild(row);
+    });
+  }
+
+  // ---------------------------------------------------------------- topology, after the console's layout.js and Graph.svelte
+  var SIZE = [{ w: 236, h: 88 }, { w: 196, h: 82 }, { w: 64, h: 64 }];  // lead tile, steward tile, worker circle
+  var SLOT = [260, 202, 104];                                         // room a childless node takes (a little tighter than the console)
+  var TIER_Y = [50, 196, 338], TIER_STEP = 150, LABEL_H = 48, BAND_PAD = 20, BAND_STEP = 40, BAND_TOP = 30, BAND_EXTRA = 52;
+  var STATUS_WORD = { running: 'running', waiting: 'waiting on agents', done: 'done', failed: 'failed', interrupted: 'interrupted', ending: 'ending', queued: 'queued' };
+  var STATUS_INK = { running: '#4fd8ff', waiting: '#4fd8ff', done: '#4ade80', failed: '#f87171', interrupted: '#fbbf24', stalled: '#fbbf24', queued: '#8fb3d9', ending: '#8fb3d9' };
+  var EDGE = { running: '#4fd8ff', waiting: '#4fd8ff', done: '#2f7d5a', failed: '#f87171', interrupted: '#a07a1e', queued: '#2a6ea8' };
+  var LINK = { running: '#4fd8ff', waiting: '#4fd8ff', failed: '#8f3b3b', interrupted: '#8a6a1c' };
+  var ICON = { // 24x24 line icons from the console; ziggurat is filled
+    area_lead: ['M12 3 L20 8 V16 L12 21 L4 16 V8 Z', 'M9.5 12 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0'],
+    worker: ['M9 7 L4 12 L9 17', 'M15 7 L20 12 L15 17', 'M13.5 5 L10.5 19'],
+    scout: ['M4.5 10.5 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0', 'M15 15 L20.5 20.5'],
+    reviewer: ['M2.5 12 C5 7 8.5 5 12 5 C15.5 5 19 7 21.5 12 C19 17 15.5 19 12 19 C8.5 19 5 17 2.5 12 Z', 'M9 12 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0'],
+    qa: ['M12 3 L20 6 V12 C20 16.5 16.5 19.5 12 21 C7.5 19.5 4 16.5 4 12 V6 Z', 'M8.5 12 L11 14.5 L15.5 9.5']
+  };
+  var sizeOf = function (d) { return SIZE[Math.min(d, 2)]; };
+  var yOf = function (d) { return d <= 2 ? TIER_Y[d] : TIER_Y[2] + (d - 2) * TIER_STEP; };
+
+  function layoutTree(raw) {
+    var by = {}, kids = {}, nodes = raw.map(function (n) { var c = {}; for (var k in n) c[k] = n[k]; return c; });
+    nodes.forEach(function (n) { by[n.id] = n; kids[n.id] = []; });
+    nodes.forEach(function (n) { if (n.p != null && by[n.p]) kids[n.p].push(n); else n.p = null; });
+    (function depth(list, d) { list.forEach(function (n) { n.depth = d; depth(kids[n.id], d + 1); }); })(nodes.filter(function (n) { return n.p == null; }), 0);
+
+    function shift(list, dx) { list.forEach(function (c) { c.x += dx; shift(kids[c.id], dx); }); }
+    function place(n, left) {
+      var own = SLOT[Math.min(n.depth, 2)], children = kids[n.id];
+      if (!children.length) { n.x = left + own / 2; return own; }
+      var cursor = left; children.forEach(function (c) { cursor += place(c, cursor); });
+      var width = cursor - left;
+      if (width < own) { shift(children, (own - width) / 2); width = own; }
+      n.x = (children[0].x + children[children.length - 1].x) / 2;
+      return width;
+    }
+    var cursor = 0; nodes.filter(function (n) { return n.p == null; }).forEach(function (r) { cursor += place(r, cursor); });
+    nodes.forEach(function (n) { var s = sizeOf(n.depth); n.y = yOf(n.depth); n.w = s.w; n.h = s.h; });
+
+    var span = {}, depths = [];
+    nodes.forEach(function (n) {
+      if (!span[n.depth]) { span[n.depth] = { left: Infinity, right: -Infinity }; depths.push(n.depth); }
+      span[n.depth].left = Math.min(span[n.depth].left, n.x - n.w / 2); span[n.depth].right = Math.max(span[n.depth].right, n.x + n.w / 2);
+    });
+    depths.sort(function (a, b) { return a - b; });
+    var lead = nodes.filter(function (n) { return n.depth === 0; })[0], centre = lead ? lead.x : cursor / 2, bands = [], prevHalf = 0;
+    depths.forEach(function (d) {
+      var b = span[d], half = Math.max(centre - b.left, b.right - centre) + BAND_PAD + (d === 0 ? 30 : 0);
+      if (bands.length) half = Math.max(half, prevHalf + BAND_STEP);
+      prevHalf = half;
+      bands.push({ depth: d, x: centre - half, y: yOf(d) - BAND_TOP, w: half * 2, h: sizeOf(d).h + BAND_EXTRA + (d >= 2 ? LABEL_H : 0) });
+    });
+    var minX = Math.min.apply(null, bands.map(function (b) { return b.x; }).concat(nodes.map(function (n) { return n.x - n.w / 2; }))), dx = 8 - minX;
+    nodes.forEach(function (n) { n.x += dx; }); bands.forEach(function (b) { b.x += dx; });
+
+    var edges = [];
+    nodes.forEach(function (n) {
+      var p = n.p != null ? by[n.p] : null; if (!p) return;
+      var x1 = p.x, y1 = p.y + p.h, x2 = n.x, y2 = n.y, my = (y1 + y2) / 2;
+      edges.push({ status: n.s, x1: x1, y1: y1, x2: x2, y2: y2, d: x1 === x2 ? 'M' + x1 + ' ' + y1 + ' L' + x2 + ' ' + y2 : 'M' + x1 + ' ' + y1 + ' C' + x1 + ' ' + my + ' ' + x2 + ' ' + my + ' ' + x2 + ' ' + y2 });
+    });
+    var width = Math.max.apply(null, bands.map(function (b) { return b.x + b.w; }).concat(nodes.map(function (n) { return n.x + n.w / 2; }))) + 8;
+    var last = bands[bands.length - 1];
+    return { nodes: nodes, edges: edges, bands: bands, width: width, height: last.y + last.h + 8 };
+  }
+
+  function S(tag, attrs, text) { var e = document.createElementNS(SVGNS, tag); for (var k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+  function icon(svg, kind, cx, cy, size, color) {
+    var g = S('g', { transform: 'translate(' + (cx - size / 2) + ' ' + (cy - size / 2) + ') scale(' + size / 24 + ')', fill: 'none', stroke: color, 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    if (kind === 'ziggurat') [[8.5, 4, 7], [5, 9.75, 14], [1.5, 15.5, 21]].forEach(function (r) { g.appendChild(S('rect', { x: r[0], y: r[1], width: r[2], height: 4.5, fill: color, stroke: 'none' })); });
+    else (ICON[kind] || ICON.worker).forEach(function (d) { g.appendChild(S('path', { d: d })); });
+    svg.appendChild(g);
+  }
+  function statusLine(svg, x, y, size, n, withModel, anchor) { // "done · sonnet", the status word in its colour
+    var t = S('text', { x: x, y: y, 'font-size': size, fill: '#8fb3d9', 'text-anchor': anchor || 'start' });
+    var word = S('tspan', { fill: STATUS_INK[n.s] || '#8fb3d9' }, STATUS_WORD[n.s] || n.s || '');
+    if (anchor === 'middle') { if (n.m) t.appendChild(S('tspan', {}, n.m + ' · ')); t.appendChild(word); }
+    else { t.appendChild(word); if (withModel && n.m) t.appendChild(S('tspan', {}, ' · ' + n.m)); }
+    svg.appendChild(t);
+  }
+
+  function renderTopo(team) {
+    var topo = team.topology, svg = $('svg'); svg.textContent = '';
+    avatar($('tAv'), team); $('tName').textContent = team.name;
+    var st = $('tState'); st.textContent = '';
+    if (topo.live) { st.className = 'f13 good'; st.appendChild(el('i', 'dot run')); st.appendChild(document.createTextNode('cycle running since ' + when(topo.started))); }
+    else { st.className = 'f13 dim'; st.textContent = 'last cycle' + (topo.ended ? ' · ended ' + when(topo.ended) : ''); }
+    var took = span(topo.started, topo.ended || new Date(data.at * 1000).toISOString());
+    $('tTotals').textContent = topo.agents + ' agent' + (topo.agents === 1 ? '' : 's') + ' · ' + topo.toolCalls + ' tool calls · $' + (topo.costUsd || 0).toFixed(2) + ' estimate' + (took ? ' · ' + took : '');
+    var lg = $('tLegend'); lg.textContent = '';
+    ['running', 'waiting', 'done', 'failed', 'interrupted', 'queued', 'ending'].forEach(function (k) {
+      var n = (topo.byStatus || {})[k]; if (!n) return;
+      var chip = el('span', null, '● ' + n + ' ' + (STATUS_WORD[k] || k) + (k === 'ending' ? ' (outcome not pulled yet)' : ''));
+      chip.style.color = STATUS_INK[k]; chip.style.marginRight = 'calc(14 * var(--u))'; lg.appendChild(chip);
+    });
+    $('tStamp').textContent = 'updated ' + clock(data.at);
+
+    var T = layoutTree(topo.nodes), tiers = topo.tiers || [];
+    // Fit the tree, but never zoom past a comfortable size: a one-agent cycle should not fill the screen.
+    var topY = T.bands[0].y - 8, treeH = T.height - topY, vbW = Math.max(T.width, 1180), vbH = Math.max(treeH, 420);
+    svg.setAttribute('viewBox', (-(vbW - T.width) / 2) + ' ' + (topY - (vbH - treeH) / 2) + ' ' + vbW + ' ' + vbH);
+
+    T.bands.forEach(function (b) {
+      svg.appendChild(S('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: 'rgba(60,140,240,0.06)', stroke: 'rgba(79,216,255,0.14)', 'stroke-width': 1 }));
+      svg.appendChild(S('path', { d: 'M' + b.x + ' ' + b.y + ' H' + (b.x + b.w), stroke: 'rgba(79,216,255,0.55)', 'stroke-width': 1.2, fill: 'none' }));
+      svg.appendChild(S('text', { x: b.x + 12, y: b.y + 20, 'font-size': 15, fill: '#8fb3d9', 'font-family': 'Roboto Mono, monospace' }, tiers[Math.min(b.depth, 2)] || ''));
+    });
+
+    T.edges.forEach(function (e) {
+      var active = e.status === 'running' || e.status === 'waiting';
+      svg.appendChild(S('path', { d: e.d, fill: 'none', stroke: LINK[e.status] || '#2a6ea8', 'stroke-width': active ? 2 : 1.5, 'stroke-linecap': 'round',
+        'stroke-dasharray': e.status === 'queued' || e.status === 'ending' ? '5 6' : null, style: active ? 'filter:drop-shadow(0 0 5px #4fd8ff)' : null }));
+      if (active) { var p = S('circle', { r: 3.5, fill: '#dff6ff' }); p.appendChild(S('animateMotion', { dur: '2.4s', repeatCount: 'indefinite', path: e.d })); svg.appendChild(p); }
+      svg.appendChild(S('circle', { cx: e.x1, cy: e.y1, r: 3.5, fill: '#9fe6ff' }));
+      svg.appendChild(S('circle', { cx: e.x2, cy: e.y2, r: 3, fill: '#9fe6ff' }));
+    });
+
+    T.nodes.forEach(function (n) {
+      var x = n.x - n.w / 2, y = n.y, active = n.s === 'running' || n.s === 'waiting';
+      var stroke = n.depth === 0 ? team.accent : (EDGE[n.s] || '#2f86b8'), dash = n.s === 'queued' ? '5 5' : null;
+      var glow = n.depth === 0 ? 'filter:drop-shadow(0 0 16px ' + team.accent + ')' : active ? 'filter:drop-shadow(0 0 10px rgba(79,216,255,0.7))' : null;
+
+      if (n.depth >= 2) {
+        svg.appendChild(S('circle', { cx: n.x, cy: y + 32, r: 31, fill: 'rgba(10,29,58,0.92)', stroke: stroke, 'stroke-width': 1.5, 'stroke-dasharray': dash, style: glow }));
+        icon(svg, n.k, n.x, y + 32, 26, '#9fe6ff');
+        svg.appendChild(S('text', { x: n.x, y: y + n.h + 22, 'font-size': 16, fill: '#dcefff', 'text-anchor': 'middle' }, cut(n.l, 12)));
+        statusLine(svg, n.x, y + n.h + 41, 15, n, true, 'middle');
+      } else if (n.depth === 0) {
+        svg.appendChild(S('rect', { x: x, y: y, width: n.w, height: n.h, rx: 14, fill: 'rgba(12,34,68,0.94)', stroke: stroke, 'stroke-width': 1.8, style: glow }));
+        icon(svg, 'ziggurat', x + 34, y + n.h / 2, 36, '#dff6ff');
+        svg.appendChild(S('text', { x: x + 64, y: y + 34, 'font-size': 24, 'font-weight': 700, fill: '#ffffff' }, cut(n.l, 12)));
+        svg.appendChild(S('text', { x: x + 64, y: y + 55, 'font-size': 16, fill: '#8fb3d9' }, 'lead' + (n.m ? ' · ' + n.m : '')));
+        statusLine(svg, x + 64, y + 75, 16, n, false);
+      } else {
+        svg.appendChild(S('rect', { x: x, y: y, width: n.w, height: n.h, rx: 12, fill: 'rgba(11,37,72,0.9)', stroke: stroke, 'stroke-width': 1.5, 'stroke-dasharray': dash, style: glow }));
+        var fs = Math.max(14, Math.min(19, (n.w - 22) / (String(n.l).length * 0.54)));
+        svg.appendChild(S('text', { x: x + 11, y: y + 27, 'font-size': fs, 'font-weight': 700, fill: '#ffffff' }, cut(n.l, Math.floor((n.w - 22) / (fs * 0.54)))));
+        svg.appendChild(S('text', { x: x + 11, y: y + 49, 'font-size': 16, fill: '#8fb3d9' }, cut(n.d, 22)));
+        statusLine(svg, x + 11, y + 70, 16, n, true);
+      }
+
+      if (n.s === 'done' || n.s === 'failed') {
+        var bx = n.x + n.w / 2 - 2, byy = y + 2;
+        svg.appendChild(S('circle', { cx: bx, cy: byy, r: 11, fill: n.s === 'done' ? '#4ade80' : '#f87171' }));
+        svg.appendChild(S('path', { d: n.s === 'done' ? 'M5 12.5 L10 17.5 L19 7' : 'M6 6 L18 18 M18 6 L6 18', transform: 'translate(' + (bx - 7.2) + ' ' + (byy - 7.2) + ') scale(0.6)',
+          fill: 'none', stroke: '#04130b', 'stroke-width': 3.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+      }
+    });
+  }
+
+  function show() {
+    var team = null;
+    if (openId && data && data.teams) data.teams.forEach(function (t) { if (t.id === openId) team = t; });
+    if (team && team.topology && team.topology.nodes && team.topology.nodes.length) { renderTopo(team); $('topo').hidden = false; $('list').hidden = true; }
+    else { openId = null; $('topo').hidden = true; $('list').hidden = false; renderList(); } // nothing open, or its data went away
+  }
+
+  $('back').addEventListener('click', function () { openId = null; show(); });
+  phonebox.on('push', function (all) { var item = all && all.zig; data = item ? item.data : null; show(); });
+  show();
+})();
+</script>

@@ -8,7 +8,7 @@ StartLimitIntervalSec=0
 ExecStart=%h/.local/share/PhoneBox/app/PhoneBoxAgent
 # Pushed values live in the agent's memory and are gone after a restart. Ask the feeders to push again once it
 # is listening, instead of waiting for their timers. Feeders that are not installed are skipped.
-ExecStartPost=-/bin/sh -c 'sleep 10; systemctl --user start --no-block phonebox-nws.service phonebox-buddy.service phonebox-spdevices.service'
+ExecStartPost=-/bin/sh -c 'sleep 10; systemctl --user start --no-block phonebox-nws.service phonebox-buddy.service phonebox-spdevices.service phonebox-ziggurat.service'
 Restart=always
 RestartSec=5
 

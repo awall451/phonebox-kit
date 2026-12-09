@@ -23,11 +23,13 @@ Built and used on Linux. The tiles work anywhere PhoneBox does; the scripts and 
 | `tiles/buddy-tile.html` | The desk buddy. Mood from PhoneBox's own session feed; name, level, fed / mood / energy bars, three latest sessions | nothing; level and fed bar need `buddy-push.py` |
 | `tiles/player-tile.html` | Music bar for the Spotify app on the computer | `playerctl`, `wpctl` |
 | `tiles/device-strip.html` | Spotify device picker | `spotify-devices.py` and its timer |
+| `tiles/ziggurat-tile.html` | A full page for [Ziggurat](https://github.com/awall451/ziggurat), which runs teams of coding agents: one row per team (state, cycles today, spend, what waits on you); tap a row for that team's latest agent tree | `ziggurat-push.py` |
 | `tiles/alert-strip.html` | One-line weather alert pill: amber for a watch, red for a warning | `nws-alerts-push.py` |
 | `feeders/spotify-playlists-sync.py` | Signs in to Spotify (read-only by itself) and writes one PhoneBox playlist button per playlist, most recently played first | your own Spotify developer app |
 | `feeders/spotify-devices.py` | Lists the Spotify devices that are awake; moves playback to one. Shares the sign-in above | Spotify Premium |
 | `feeders/spotify-volume-link.py` | Copies the computer's volume to Spotify, so the panel's slider sets the volume of whatever device is playing | `pactl`, `playerctl` |
 | `feeders/nws-alerts-push.py` | Active US National Weather Service alerts for one point | a US location |
+| `feeders/ziggurat-push.py` | Reads team status and each team's latest agent tree from your Ziggurat console and pushes them. Only reads. Its count of things waiting on you can also be the buddy's inbox (`inbox_key = "zig"`) | a [Ziggurat](https://github.com/awall451/ziggurat) console and its token |
 | `feeders/buddy-push.py` | The buddy's level and fed bar, from your token use | [claude-token-tracking-dashboard](https://github.com/awall451/claude-token-tracking-dashboard) running locally. Optional: without it the buddy just has no level and no fed bar |
 | `apply.py` | Puts pages, tiles and shortcuts on the panel from one config file. Has `--dry-run` | Python 3.11+ |
 | `systemd/` | User-unit templates for the feeders and for the PhoneBox agent itself, and `install-units.py` | systemd |
@@ -58,6 +60,7 @@ can then pull updates here without conflicts).
    systemctl --user enable --now phonebox-spdevices.timer phonebox-playlists.timer spotify-volume-link.service
    systemctl --user enable --now phonebox-nws.timer
    systemctl --user enable --now phonebox-buddy.timer        # only with the token tracker
+   systemctl --user enable --now phonebox-ziggurat.timer     # only with a Ziggurat console
    loginctl enable-linger "$USER"                            # keep them running when you are logged out
    ```
 4. **Spotify** (only for the playlist buttons and the device picker). Create an app at
@@ -86,7 +89,7 @@ asks the feeders to push again, because pushed values live in the agent's memory
 - **Mood bar** is 10, minus 3 per session asking or in error, minus your inbox count if you push one.
   **Energy** is a clock: full at 07:30, down to 2 by 00:30.
 - **Inbox** (optional): push `{"total": N}` under a key of your choice and name it in the config; the buddy then
-  says "N <label>" and shows "All clear" at zero.
+  says "N <label>" and shows "All clear" at zero. With Ziggurat, `ziggurat-push.py` already pushes one as `zig`.
 - The animal is drawn on a canvas that copies the firmware's screen (6x8 pixel character cells, five ticks a
   second), running the firmware's own state functions: pose sequences, hops, shakes and the particles. To
   regenerate the animals from upstream, clone anthropics/claude-desktop-buddy into an empty folder and run

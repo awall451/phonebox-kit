@@ -15,6 +15,7 @@ name = ""                    # the pet's name; empty shows the species name
 #   curl -X POST 'http://127.0.0.1:8765/api/push/my-inbox?ttl=300' -H 'content-type: application/json' -d '{"total": 2}'
 #inbox_key = "my-inbox"
 #inbox_label = "to review"   # the line under the animal then reads "2 to review"
+# With Ziggurat (feeders/ziggurat-push.py):  inbox_key = "zig"   inbox_label = "in Ziggurat"
 
 # A page. PhoneBox lays widgets on a grid 12 columns wide and 6 rows high: x, y from the top left, w, h in cells.
 [[page]]

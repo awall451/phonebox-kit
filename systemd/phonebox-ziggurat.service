@@ -1,0 +1,7 @@
+[Unit]
+Description=Push Ziggurat "waiting on me" numbers to the PhoneBox desk panel
+
+[Service]
+Type=oneshot
+EnvironmentFile=@ENV@
+ExecStart=/usr/bin/python3 -B @SRC@/feeders/ziggurat-push.py
