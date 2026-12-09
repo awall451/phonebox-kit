@@ -14,6 +14,9 @@ string literals are kept as they are, declarations become `var`, `{...}` initial
 local of that function, the tick `t`, a BUDDY_* constant or one of the drawing calls; anything else stops the
 script. The output is {species: {"color": "#rrggbb", "js": "{sleep:function(t){...},...}"}}.
 
+A few poses whose upstream art is plainly wrong are redrawn by hand: art-fixes.json, next to this script, lists
+each with what upstream has and what replaces it. The script stops if upstream no longer matches.
+
 The tile supplies the drawing calls (buddyPrintSprite, buddySetCursor, buddySetColor, buddyPrint) and the
 BUDDY_* constants, with the same meaning as src/buddy.cpp at 1x scale.
 """
@@ -83,7 +86,23 @@ def translate(body, where):
     return re.sub(r"\x00(\d+)\x00", lambda m: strings[int(m.group(1))], code)
 
 
+def apply_fixes(code, fixes, where):
+    """Replace hand-corrected poses (art-fixes.json) in one translated state function."""
+    for pose, fix in fixes.items():
+        m = re.search(r"var %s = (\[[^\]]*\]);" % re.escape(pose), code)
+        if not m:
+            raise ValueError(f"{where}: art fix names a pose {pose} that upstream no longer has")
+        if json.loads(m.group(1)) != fix["was"]:
+            raise ValueError(f"{where}.{pose}: upstream changed this pose; check whether the art fix is still wanted")
+        if len(fix["now"]) != len(fix["was"]):
+            raise ValueError(f"{where}.{pose}: an art fix must keep the number of rows")
+        code = code[:m.start(1)] + json.dumps(fix["now"], ensure_ascii=False) + code[m.end(1):]
+    return code
+
+
 def main(src, out):
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "art-fixes.json"), encoding="utf-8") as f:
+        fixes = {k: v for k, v in json.load(f).items() if not k.startswith("_")}
     res = {}
     for fn in sorted(os.listdir(src)):
         if not fn.endswith(".cpp"): continue
@@ -94,6 +113,7 @@ def main(src, out):
             st = m.group(1).lower()
             if st not in STATES: raise ValueError(f"{name}: unknown state function do{m.group(1)}")
             fns[st] = translate(body_of(text, m.end() - 1), f"{name}.{st}")
+            fns[st] = apply_fixes(fns[st], fixes.get(name, {}).get(st, {}), f"{name}.{st}")
         if sorted(fns) != sorted(STATES): raise ValueError(f"{name}: has states {sorted(fns)}")
         cm = re.search(r'extern const Species \w+ = \{\s*"(\w+)",\s*(0x[0-9A-Fa-f]{4}),', text)
         if not cm or cm.group(1) != name: raise ValueError(f"{name}: no species record")

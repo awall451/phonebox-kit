@@ -96,7 +96,8 @@ asks the feeders to push again, because pushed values live in the agent's memory
   around it instead of centred on its own, because centring left the body half a character out of line. To
   regenerate the animals from upstream, clone anthropics/claude-desktop-buddy into an empty folder and run
   `python3 -I third-party/parse_buddies.py <clone>/src/buddies third-party/claude-desktop-buddy-species.json`.
-  The file here was made from upstream commit `a280c64`.
+  The file here was made from upstream commit `a280c64`. A few poses whose upstream art is plainly wrong (a
+  third eye, a missing arm) are redrawn by hand; `third-party/art-fixes.json` lists each one with the reason.
 
 ## Good to know
 
