@@ -91,7 +91,9 @@ asks the feeders to push again, because pushed values live in the agent's memory
 - **Inbox** (optional): push `{"total": N}` under a key of your choice and name it in the config; the buddy then
   says "N <label>" and shows "All clear" at zero. With Ziggurat, `ziggurat-push.py` already pushes one as `zig`.
 - The animal is drawn on a canvas that copies the firmware's screen (6x8 pixel character cells, five ticks a
-  second), running the firmware's own state functions: pose sequences, hops, shakes and the particles. To
+  second), running the firmware's own state functions: pose sequences, hops, shakes and the particles. One
+  departure from the firmware: a sprite row that is not the usual 12 characters wide is lined up with the rows
+  around it instead of centred on its own, because centring left the body half a character out of line. To
   regenerate the animals from upstream, clone anthropics/claude-desktop-buddy into an empty folder and run
   `python3 -I third-party/parse_buddies.py <clone>/src/buddies third-party/claude-desktop-buddy-species.json`.
   The file here was made from upstream commit `a280c64`.

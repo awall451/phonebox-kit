@@ -15,7 +15,8 @@
      third-party/claude-desktop-buddy-species.json plus the pet's name. A species is the firmware's seven state
      functions translated to JavaScript (third-party/parse_buddies.py); each draws one tick of its animation
      through the four buddy* calls below, which do here on a canvas what src/buddy.cpp does on the device's
-     135-pixel-wide screen at 1x: 6x8 pixel character cells, each sprite row centred, particles on top. -->
+     135-pixel-wide screen at 1x: 6x8 pixel character cells, each sprite row centred, particles on top. One
+     departure: a row that is not the usual 12 characters is lined up with the rows around it (see rowStart). -->
 <style>
   html, body { height: 100%; margin: 0; background: transparent; overflow: hidden;
     font-family: Roboto, "Noto Sans", system-ui, sans-serif; color: #e9edf3; -webkit-user-select: none; user-select: none; }
@@ -92,11 +93,28 @@
       ctx.fillText(ch, x + BUDDY_CHAR_W / 2, y + BUDDY_CHAR_H - 1);
     }
   }
-  function buddyPrintSprite(lines, n, yOffset, color, xOff) {
-    for (var i = 0; i < n; i++) {
-      var x = BUDDY_X_CENTER - Math.floor(lines[i].length * BUDDY_CHAR_W / 2) + (xOff || 0);   // each row centred by its own length
-      put(lines[i], x, BUDDY_Y_BASE + yOffset + i * BUDDY_CHAR_H, color, false);
+  // Where a sprite row starts. The firmware centres every row by its own length. That is right for the usual
+  // 12-character row, but the art has rows one or two characters short or long, and centring those leaves the
+  // body's walls half a character off the rows around them (most visibly in the "needs you" poses). Such a row
+  // is instead slid by a whole character, if one slide lines its | characters up with the pose's full-width
+  // rows better than the others; if none does, it is centred as the firmware would.
+  var SPRITE_W = 12;
+  function rowStart(lines, n, i) {
+    var line = lines[i], centred = BUDDY_X_CENTER - Math.floor(line.length * BUDDY_CHAR_W / 2);
+    if (line.length === SPRITE_W) return centred;
+    var walls = {}, k, c;
+    for (k = 0; k < n; k++) if (lines[k].length === SPRITE_W) for (c = 0; c < SPRITE_W; c++) if (lines[k].charAt(c) === '|') walls[c] = true;
+    var best = -1, at = [];
+    for (var slide = -1; slide <= 1; slide++) {
+      var hits = 0;
+      for (c = 0; c < line.length; c++) if (line.charAt(c) === '|' && walls[c + slide]) hits++;
+      if (hits > best) { best = hits; at = [slide]; } else if (hits === best) at.push(slide);
     }
+    if (best < 1 || at.length !== 1) return centred;
+    return BUDDY_X_CENTER - SPRITE_W * BUDDY_CHAR_W / 2 + at[0] * BUDDY_CHAR_W;
+  }
+  function buddyPrintSprite(lines, n, yOffset, color, xOff) {
+    for (var i = 0; i < n; i++) put(lines[i], rowStart(lines, n, i) + (xOff || 0), BUDDY_Y_BASE + yOffset + i * BUDDY_CHAR_H, color, false);
   }
   function buddySetCursor(x, y) { pen.x = x; pen.y = y; }
   function buddySetColor(c) { pen.color = c; }
