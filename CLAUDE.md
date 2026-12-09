@@ -27,5 +27,7 @@ JavaScript (`var`, no modules) because panels run old WebViews.
   unless the user asks for more; do not move playback, change volume or start playlists to test.
 - `third-party/claude-desktop-buddy-species.json` is generated. Change `parse_buddies.py` and regenerate from a
   fresh clone of the upstream sources in an empty directory, with `python3 -I`.
+- The buddy tile's lines between `BUDDY-GEOMETRY-BEGIN` and `-END` mirror the firmware's `src/buddy.cpp`. After
+  touching them, `parse_buddies.py` or the species file, run `tools/buddy-check.py`; it must end with OK.
 - Keep `README.md` and `examples/` in step with any change to config fields, env names or unit files: they are
   the only documentation another user has.

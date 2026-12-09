@@ -35,6 +35,7 @@ Built and used on Linux. The tiles work anywhere PhoneBox does; the scripts and 
 | `systemd/` | User-unit templates for the feeders and for the PhoneBox agent itself, and `install-units.py` | systemd |
 | `tools/render.py` | Draws a tile off the panel with made-up data and saves a PNG | Chrome or Chromium |
 | `tools/check-private.py` | Push guard: refuses to publish if a tracked file contains a string from your private list | |
+| `tools/buddy-check.py` | Proves the buddy tile draws what the claude-desktop-buddy firmware draws, and makes side-by-side pictures | `git`, `g++`, `node` |
 | `third-party/` | The animals: `parse_buddies.py` translates claude-desktop-buddy's C++ state functions to JavaScript | |
 | `docs/TILES.md` | How custom tiles work, and what we learned the hard way | |
 
@@ -90,14 +91,40 @@ asks the feeders to push again, because pushed values live in the agent's memory
   **Energy** is a clock: full at 07:30, down to 2 by 00:30.
 - **Inbox** (optional): push `{"total": N}` under a key of your choice and name it in the config; the buddy then
   says "N <label>" and shows "All clear" at zero. With Ziggurat, `ziggurat-push.py` already pushes one as `zig`.
-- The animal is drawn on a canvas that copies the firmware's screen (6x8 pixel character cells, five ticks a
-  second), running the firmware's own state functions: pose sequences, hops, shakes and the particles. One
-  departure from the firmware: a sprite row that is not the usual 12 characters wide is lined up with the rows
-  around it instead of centred on its own, because centring left the body half a character out of line. To
-  regenerate the animals from upstream, clone anthropics/claude-desktop-buddy into an empty folder and run
-  `python3 -I third-party/parse_buddies.py <clone>/src/buddies third-party/claude-desktop-buddy-species.json`.
-  The file here was made from upstream commit `a280c64`. A few poses whose upstream art is plainly wrong (a
-  third eye, a missing arm) are redrawn by hand; `third-party/art-fixes.json` lists each one with the reason.
+- The animal is the firmware's own: its seven state functions per animal (pose sequences, hops, shakes,
+  particles), translated to JavaScript with the art unchanged, five ticks a second. The tile places every
+  character where the device's home screen places it (the firmware's 2x mode: each sprite row is trimmed of its
+  padding and centred on its own, particles spread twice as far). Three things differ on purpose:
+  - the letters are the panel's smooth monospace font, not the device's 5x7 dot font;
+  - there is no 135-pixel screen edge. On the device, at 2x, a character past the right edge jumps to the left
+    end of the next line and one past the left edge is cut; here it is drawn where the firmware asked;
+  - the background is the tile's, not black.
+
+  Oddities in the art itself (a row a character short, a third eye on the cactus) are upstream's and are kept.
+
+### Checking the buddy against the firmware
+
+```bash
+python3 tools/buddy-check.py
+```
+
+downloads claude-desktop-buddy at the pinned commit (`a280c64`) and the display library's 5x7 font, compiles the
+firmware's `src/buddy.cpp` and `src/buddies/*.cpp` unmodified against stand-in display headers
+(`tools/buddy-ref/stubs`, our re-implementation of the few display calls they use), and compares every
+character drawn (position, colour, size) with what the tile's positioning code draws: all 18 animals, 7 states,
+1200 ticks, in both of the firmware's modes. It also checks that the species file is what the translator makes
+from that upstream. Needs `git`, `g++` and `node`; nothing downloaded is copied into this repository. It
+compiles and runs the firmware's C++ on your computer.
+
+```bash
+python3 tools/buddy-check.py sheet out.png capybara idle:1 attention:9 celebrate:3
+```
+
+draws the device's own pixels beside the tile's canvas for the frames you name (also needs Chrome).
+
+To regenerate the animals from upstream, clone anthropics/claude-desktop-buddy into an empty folder, run
+`python3 -I third-party/parse_buddies.py <clone>/src/buddies third-party/claude-desktop-buddy-species.json`,
+then run the check. To follow a newer upstream, change the pinned commit at the top of `tools/buddy-check.py`.
 
 ## Good to know
 

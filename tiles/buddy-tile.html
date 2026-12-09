@@ -13,10 +13,10 @@
      The level / fed / mood / energy idea is theirs too; how each is worked out here is ours (see README).
      apply.py replaces the BUDDY_DATA marker below with one species from
      third-party/claude-desktop-buddy-species.json plus the pet's name. A species is the firmware's seven state
-     functions translated to JavaScript (third-party/parse_buddies.py); each draws one tick of its animation
-     through the four buddy* calls below, which do here on a canvas what src/buddy.cpp does on the device's
-     135-pixel-wide screen at 1x: 6x8 pixel character cells, each sprite row centred, particles on top. One
-     departure: a row that is not the usual 12 characters is lined up with the rows around it (see rowStart). -->
+     functions translated to JavaScript (third-party/parse_buddies.py), art unchanged; each draws one tick of its
+     animation through the four buddy* calls below, which place every character exactly where src/buddy.cpp
+     places it on the device's home screen (its 2x mode). tools/buddy-check.py proves that against the firmware's
+     own C++. What differs on purpose (the font, no screen edge, the background) is listed above cell(). -->
 <style>
   html, body { height: 100%; margin: 0; background: transparent; overflow: hidden;
     font-family: Roboto, "Noto Sans", system-ui, sans-serif; color: #e9edf3; -webkit-user-select: none; user-select: none; }
@@ -67,58 +67,65 @@
                 celebrate: 'Done', dizzy: 'Uh oh', heart: 'All clear' };
   var $ = function (id) { return document.getElementById(id); };
 
-  // ---- the firmware's drawing surface (src/buddy.cpp, 1x scale), in its own pixel units ----
+  // ---- the firmware's drawing surface, in its own pixel units ----
+  // BUDDY-GEOMETRY-BEGIN
+  // From here to BUDDY-GEOMETRY-END is src/buddy.cpp's positioning arithmetic, statement for statement.
+  // tools/buddy-check.py runs exactly these lines in node, beside the firmware's own C++ compiled on a PC,
+  // and compares every character's position and colour; change them only together with that check.
+  // SCALE 2 is the device's home screen (each sprite row trimmed of its padding, then centred on its own);
+  // SCALE 1 is its small "peek" view (rows centred with their padding). Both are checked.
+  var SCALE = 2;
   var BUDDY_X_CENTER = 67, BUDDY_CANVAS_W = 135, BUDDY_Y_BASE = 30, BUDDY_Y_OVERLAY = 6, BUDDY_CHAR_W = 6, BUDDY_CHAR_H = 8;
   var BUDDY_BG = 0x0000, BUDDY_HEART = 0xF810, BUDDY_DIM = 0x8410, BUDDY_YEL = 0xFFE0, BUDDY_WHITE = 0xFFFF,
       BUDDY_CYAN = 0x07FF, BUDDY_GREEN = 0x07E0, BUDDY_PURPLE = 0xA01F, BUDDY_RED = 0xF800, BUDDY_BLUE = 0x041F;
-  var UNIT_VH = 1.03;                        // one firmware pixel, in hundredths of the tile's height
-  var FONT = '700 10px "Roboto Mono", "Droid Sans Mono", "Cutive Mono", monospace';
-  var pen = { x: 0, y: 0, color: BUDDY_WHITE };
+  var pen = { x: 0, y: 0, color: BUDDY_WHITE };   // the display's text cursor and colour, shared by all four calls
+  function buddyPrintLine(line, yPx, color, xOff) {
+    var from = 0, to = line.length, len = 0, i;
+    if (SCALE > 1) {
+      while (to > from && line.charAt(to - 1) === ' ') to--;
+      while (to > from && line.charAt(from) === ' ') from++;
+    }
+    // the firmware measures a row with strlen(), which counts bytes: a non-ASCII character counts twice
+    for (i = from; i < to; i++) len += line.charCodeAt(i) < 0x80 ? 1 : 2;
+    var w = len * BUDDY_CHAR_W * SCALE;
+    pen.x = BUDDY_X_CENTER - ((w / 2) | 0) + xOff * SCALE; pen.y = yPx; pen.color = color;
+    for (i = from; i < to; i++) { cell(line.charAt(i), pen.x, pen.y, pen.color); pen.x += BUDDY_CHAR_W * SCALE; }
+  }
+  function buddyPrintSprite(lines, n, yOffset, color, xOff) {
+    var yBase = BUDDY_Y_BASE * SCALE - (SCALE - 1) * 14;
+    for (var i = 0; i < n; i++) buddyPrintLine(lines[i], yBase + (yOffset + i * BUDDY_CHAR_H) * SCALE, color, xOff || 0);
+  }
+  function buddySetCursor(x, y) { pen.x = BUDDY_X_CENTER + (x - BUDDY_X_CENTER) * SCALE; pen.y = y * SCALE; }
+  function buddySetColor(c) { pen.color = c; }
+  function buddyPrint(s) { for (var i = 0; i < s.length; i++) { cell(s.charAt(i), pen.x, pen.y, pen.color); pen.x += BUDDY_CHAR_W * SCALE; } }
+  // BUDDY-GEOMETRY-END
+
+  // Where we knowingly differ from the device, all of it in cell() below and none of it in positions:
+  //  - The letters are the panel's own smooth monospace font, not the display's 5x7 dot font: a panel is
+  //    several times larger than the 135-pixel screen, and dots that size look broken, not retro.
+  //  - No screen edge. The device's screen is 135 pixels wide, narrower than 12 characters at SCALE 2, so
+  //    there a character past the right edge jumps to the left end of the next text line and one past the
+  //    left edge is cut. Here it is drawn where the firmware asked for it.
+  //  - The background is the tile's (transparent), where the device paints black.
+  // Like the device, every character first clears its own cell, spaces included, so whatever is drawn later
+  // covers what is under it.
+  var UNIT_VH = 0.515;                       // one firmware pixel, in hundredths of the tile's height
+  var FONT = '700 ' + 10 * SCALE + 'px "Roboto Mono", "Droid Sans Mono", "Cutive Mono", monospace';
   var ctx = null, view = null, measuring = null, fitted = '';
 
   function css565(v) { return 'rgb(' + Math.round(((v >> 11) & 31) * 255 / 31) + ',' + Math.round(((v >> 5) & 63) * 255 / 63) + ',' + Math.round((v & 31) * 255 / 31) + ')'; }
-  // One run of characters starting at firmware pixel (x, y), a cell per character. `wipe` clears each cell first,
-  // as the device does for particles (they are printed with a background), so a particle hides what is behind it.
-  function put(text, x, y, color, wipe) {
-    for (var i = 0; i < text.length; i++, x += BUDDY_CHAR_W) {
-      var ch = text.charAt(i);
-      if (measuring) {
-        if (ch !== ' ') { measuring.x0 = Math.min(measuring.x0, x); measuring.x1 = Math.max(measuring.x1, x + BUDDY_CHAR_W);
-                          measuring.y0 = Math.min(measuring.y0, y); measuring.y1 = Math.max(measuring.y1, y + BUDDY_CHAR_H); }
-        continue;
-      }
-      if (wipe) ctx.clearRect(x, y, BUDDY_CHAR_W, BUDDY_CHAR_H);
-      if (ch === ' ') continue;
-      ctx.fillStyle = css565(color);
-      ctx.fillText(ch, x + BUDDY_CHAR_W / 2, y + BUDDY_CHAR_H - 1);
+  function cell(ch, x, y, color) {
+    var w = BUDDY_CHAR_W * SCALE, h = BUDDY_CHAR_H * SCALE;
+    if (measuring) {
+      if (ch !== ' ') { measuring.x0 = Math.min(measuring.x0, x); measuring.x1 = Math.max(measuring.x1, x + w);
+                        measuring.y0 = Math.min(measuring.y0, y); measuring.y1 = Math.max(measuring.y1, y + h); }
+      return;
     }
+    ctx.clearRect(x, y, w, h);
+    if (ch === ' ') return;
+    ctx.fillStyle = css565(color);
+    ctx.fillText(ch, x + w / 2, y + h * 0.78);   // baseline high enough that _ and the tails of ( ) stay inside the cell
   }
-  // Where a sprite row starts. The firmware centres every row by its own length. That is right for the usual
-  // 12-character row, but the art has rows one or two characters short or long, and centring those leaves the
-  // body's walls half a character off the rows around them (most visibly in the "needs you" poses). Such a row
-  // is instead slid by a whole character, if one slide lines its | characters up with the pose's full-width
-  // rows better than the others; if none does, it is centred as the firmware would.
-  var SPRITE_W = 12;
-  function rowStart(lines, n, i) {
-    var line = lines[i], centred = BUDDY_X_CENTER - Math.floor(line.length * BUDDY_CHAR_W / 2);
-    if (line.length === SPRITE_W) return centred;
-    var walls = {}, k, c;
-    for (k = 0; k < n; k++) if (lines[k].length === SPRITE_W) for (c = 0; c < SPRITE_W; c++) if (lines[k].charAt(c) === '|') walls[c] = true;
-    var best = -1, at = [];
-    for (var slide = -1; slide <= 1; slide++) {
-      var hits = 0;
-      for (c = 0; c < line.length; c++) if (line.charAt(c) === '|' && walls[c + slide]) hits++;
-      if (hits > best) { best = hits; at = [slide]; } else if (hits === best) at.push(slide);
-    }
-    if (best < 1 || at.length !== 1) return centred;
-    return BUDDY_X_CENTER - SPRITE_W * BUDDY_CHAR_W / 2 + at[0] * BUDDY_CHAR_W;
-  }
-  function buddyPrintSprite(lines, n, yOffset, color, xOff) {
-    for (var i = 0; i < n; i++) put(lines[i], rowStart(lines, n, i) + (xOff || 0), BUDDY_Y_BASE + yOffset + i * BUDDY_CHAR_H, color, false);
-  }
-  function buddySetCursor(x, y) { pen.x = x; pen.y = y; }
-  function buddySetColor(c) { pen.color = c; }
-  function buddyPrint(s) { put(s, pen.x, pen.y, pen.color, true); pen.x += s.length * BUDDY_CHAR_W; }
 
   var BUDDY = /*BUDDY_DATA*/null;
   var sessions = null, inbox = null, fedData = null, wasWorking = {}, celebrateUntil = 0;
@@ -129,7 +136,7 @@
   // The area this species draws in, found by running every state through a few minutes of ticks without drawing.
   function measure() {
     measuring = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9 };
-    for (var k in BUDDY.states) for (var t = 0; t < 1200; t++) BUDDY.states[k](t);
+    for (var k in BUDDY.states) for (var t = 1; t <= 1200; t++) BUDDY.states[k](t);
     view = { x: measuring.x0 - 1, y: Math.max(-2, measuring.y0 - 1), w: measuring.x1 - measuring.x0 + 2, h: 0 };
     view.h = measuring.y1 + 1 - view.y;
     measuring = null;
@@ -230,7 +237,7 @@
   // The animal: redrawn only when the tick or the mood changes. The tick is read off the clock, so a late or
   // bunched-up timer cannot slow the animation down or make it stutter forward.
   function draw() {
-    var c = counts(), m = mood(c), tick = Math.floor((Date.now() - started) / TICK_MS);
+    var c = counts(), m = mood(c), tick = 1 + Math.floor((Date.now() - started) / TICK_MS);   // the firmware's first frame is tick 1
     if (BUDDY && fitted !== size()) fit();   // the tile can start with no height yet, and can be resized
     pet(m, tick);
     if ($('mood').textContent !== LABEL[m]) $('mood').textContent = LABEL[m];
