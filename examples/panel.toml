@@ -7,9 +7,12 @@
 # Folders with tiles of your own, relative to this file. They are searched before the kit's tiles/.
 tile_dirs = []
 
+# Folders with animals of your own for the buddy, relative to this file (format: examples/buddies/frog.toml).
+buddy_dirs = []
+
 [buddy]
 species = "cat"              # axolotl blob cactus capybara cat chonk dragon duck ghost goose mushroom octopus owl
-                             # penguin rabbit robot snail turtle
+                             # penguin rabbit robot snail turtle; or the name of a .toml file in buddy_dirs
 name = ""                    # the pet's name; empty shows the species name
 # Optional: a pushed value {total: N} meaning "N things are waiting for you". Push it from a script of your own:
 #   curl -X POST 'http://127.0.0.1:8765/api/push/my-inbox?ttl=300' -H 'content-type: application/json' -d '{"total": 2}'

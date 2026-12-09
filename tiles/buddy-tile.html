@@ -106,11 +106,12 @@
   //  - No screen edge. The device's screen is 135 pixels wide, narrower than 12 characters at SCALE 2, so
   //    there a character past the right edge jumps to the left end of the next text line and one past the
   //    left edge is cut. Here it is drawn where the firmware asked for it.
+  //    The top of the screen is kept: what would be above it is not shown (see measure()).
   //  - The background is the tile's (transparent), where the device paints black.
   // Like the device, every character first clears its own cell, spaces included, so whatever is drawn later
   // covers what is under it.
   var UNIT_VH = 0.515;                       // one firmware pixel, in hundredths of the tile's height
-  var FONT = '700 ' + 10 * SCALE + 'px "Roboto Mono", "Droid Sans Mono", "Cutive Mono", monospace';
+  var FONT = '700 ' + 9.5 * SCALE + 'px "Roboto Mono", "Droid Sans Mono", "Cutive Mono", monospace';
   var ctx = null, view = null, measuring = null, fitted = '';
 
   function css565(v) { return 'rgb(' + Math.round(((v >> 11) & 31) * 255 / 31) + ',' + Math.round(((v >> 5) & 63) * 255 / 63) + ',' + Math.round((v & 31) * 255 / 31) + ')'; }
@@ -124,7 +125,7 @@
     ctx.clearRect(x, y, w, h);
     if (ch === ' ') return;
     ctx.fillStyle = css565(color);
-    ctx.fillText(ch, x + w / 2, y + h * 0.78);   // baseline high enough that _ and the tails of ( ) stay inside the cell
+    ctx.fillText(ch, x + w / 2, y + h * 0.73);   // baseline high enough that _ and the tails of ( ) stay inside the cell
   }
 
   var BUDDY = /*BUDDY_DATA*/null;

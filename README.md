@@ -35,6 +35,7 @@ Built and used on Linux. The tiles work anywhere PhoneBox does; the scripts and 
 | `systemd/` | User-unit templates for the feeders and for the PhoneBox agent itself, and `install-units.py` | systemd |
 | `tools/render.py` | Draws a tile off the panel with made-up data and saves a PNG | Chrome or Chromium |
 | `tools/check-private.py` | Push guard: refuses to publish if a tracked file contains a string from your private list | |
+| `own_buddy.py`, `examples/buddies/` | Animals of your own for the buddy, from a `.toml` file of poses | |
 | `tools/buddy-check.py` | Proves the buddy tile draws what the claude-desktop-buddy firmware draws, and makes side-by-side pictures | `git`, `g++`, `node` |
 | `third-party/` | The animals: `parse_buddies.py` translates claude-desktop-buddy's C++ state functions to JavaScript | |
 | `docs/TILES.md` | How custom tiles work, and what we learned the hard way | |
@@ -96,11 +97,28 @@ asks the feeders to push again, because pushed values live in the agent's memory
   character where the device's home screen places it (the firmware's 2x mode: each sprite row is trimmed of its
   padding and centred on its own, particles spread twice as far). Three things differ on purpose:
   - the letters are the panel's smooth monospace font, not the device's 5x7 dot font;
-  - there is no 135-pixel screen edge. On the device, at 2x, a character past the right edge jumps to the left
+  - there is no 135-pixel left or right screen edge (the top edge is kept). On the device, at 2x, a character past the right edge jumps to the left
     end of the next line and one past the left edge is cut; here it is drawn where the firmware asked;
   - the background is the tile's, not black.
 
   Oddities in the art itself (a row a character short, a third eye on the cactus) are upstream's and are kept.
+
+### An animal of your own
+
+Besides the 18 built-in animals the buddy can show one you draw yourself: a `.toml` file with your poses as
+rows of text, the order they play in for each mood, and particles (ready-made `zzz`, `dots`, `alert`,
+`confetti`, `hearts`, `stars`, or your own). `examples/buddies/frog.toml` is a complete, commented example.
+
+1. Copy it to a folder of your own, next to your panel config, and edit.
+2. Look at it:
+   ```bash
+   python3 tools/buddy-check.py preview out.png ~/my-panel/buddies/frog.toml
+   ```
+3. In your config: `buddy_dirs = ["buddies"]` and `[buddy] species = "frog"`; then `apply.py` as usual.
+
+By default your rows are placed on one character grid, exactly as typed (`align = "grid"`); `align = "centre"`
+places them the way the device does. These animals are yours: `tools/buddy-check.py` has no firmware to compare
+them with, so the preview picture is the check.
 
 ### Checking the buddy against the firmware
 

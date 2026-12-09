@@ -5,6 +5,8 @@
     buddy-check.py --species capybara    one animal
     buddy-check.py sheet <out.png> <species> [state:tick ...] [--scale 2] [--size 1365x720] [--kit DIR] [--first-tick 1]
                                          a picture: the device's frame beside our tile's, for each state:tick
+    buddy-check.py preview <out.png> <animal.toml> [state:tick ...]
+                                         a picture of an animal of your own (own_buddy.py), as the tile draws it
 
 How it works. The firmware's own src/buddy.cpp and src/buddies/*.cpp are downloaded at a pinned commit and
 compiled UNMODIFIED with g++, against small stand-in headers of ours (tools/buddy-ref/stubs) that replace the
@@ -265,14 +267,14 @@ PAGE = """<!doctype html><meta charset=utf-8><body style="margin:0;background:#0
 LABEL = {"sleep": "Asleep", "idle": "All quiet", "busy": "Busy", "attention": "Needs you", "celebrate": "Done", "dizzy": "Uh oh", "heart": "All clear"}
 
 
-def tile_frames(kit, species, state, ticks, size, first):
+def tile_frames(kit, species, state, ticks, size, first, dirs=()):
     """[(w, h, rgb)] our tile's animal canvas, drawn by headless Chrome with a clock we set, over the panel's dark background."""
     import datetime
     chrome = next((c for c in ("google-chrome-stable", "google-chrome", "chromium", "chromium-browser") if shutil.which(c)), None)
     if not chrome: sys.exit("buddy-check: Chrome or Chromium not found on the PATH")
     sys.path.insert(0, kit)
     import apply
-    html = apply.tile_html("buddy-tile.html", [os.path.join(kit, "tiles")], {"species": species, "inbox_key": "inbox"})
+    html = apply.tile_html("buddy-tile.html", [os.path.join(kit, "tiles")], {"species": species, "inbox_key": "inbox", "_dirs": list(dirs)})
     one = lambda **kw: {"work": {"sessions": [dict(id="a", name="made-up session", since=0, **kw)]}}
     feeds = {"sleep": [["work", {"sessions": []}]], "idle": [["work", {"sessions": []}]],
              "busy": [["work", one(status="busy")["work"]]], "attention": [["work", one(status="waiting", waitingFor="approval")["work"]]],
@@ -336,6 +338,45 @@ def sheet(argv):
     return 0
 
 
+def preview(argv):
+    """An animal of your own (own_buddy.py format), as the tile draws it: a row of frames per state."""
+    opt = options(argv, {"--size": "1365x720", "--work": default_work()}, positional=True)
+    pos = opt[""]
+    if len(pos) < 2: sys.exit(__doc__)
+    out, path = pos[0], os.path.abspath(pos[1])
+    sys.path.insert(0, KIT)
+    import own_buddy
+    try: animal = own_buddy.compile_animal(path)
+    except own_buddy.Bad as e: sys.exit(str(e))
+    species = os.path.basename(path)[:-5]
+    wanted = [(STATES.index(p.split(":")[0]), int(p.split(":")[1])) for p in pos[2:]]
+    if not wanted:      # the first four steps of every state the file has
+        for s in animal["states"]:
+            e = animal["every"][s]
+            wanted += [(STATES.index(s), t) for t in sorted({1, e, 2 * e, 3 * e})]
+    try: font = read_font(opt["--work"])
+    except OSError: prepare(opt["--work"]); font = read_font(opt["--work"])     # the label font comes with the reference download
+    rows = []
+    for state in sorted(set(s for s, _ in wanted)):
+        ticks = [t for s, t in wanted if s == state]
+        rows.append((state, ticks, tile_frames(KIT, species, state, ticks, opt["--size"], 1, [os.path.dirname(path)])))
+    pad, lab = 16, 22
+    fw, fh = rows[0][2][0][0], rows[0][2][0][1]
+    cols = max(len(r[1]) for r in rows)
+    cv = Canvas(130 + cols * (fw + pad) + pad, 36 + len(rows) * (fh + lab + pad), (0x0b, 0x0e, 0x13))
+    cv.text(font, pad, 8, f"{species}: as the buddy tile draws it", (0xe9, 0xed, 0xf3))
+    for i, (state, ticks, frames) in enumerate(rows):
+        y0 = 36 + i * (fh + lab + pad)
+        cv.text(font, pad, y0 + lab + fh // 2 - 8, STATES[state], (0xe9, 0xed, 0xf3))
+        for k, (t, f) in enumerate(zip(ticks, frames)):
+            x0 = 130 + k * (fw + pad)
+            cv.text(font, x0, y0 + 6, f"tick {t}", (0x8b, 0x93, 0xa3), 1)
+            cv.blit(x0, y0 + lab, *f); cv.rect(x0 - 1, y0 + lab - 1, f[0] + 2, f[1] + 2, (0x23, 0x28, 0x34))
+    png(out, cv.w, cv.h, cv.px)
+    print("wrote", out)
+    return 0
+
+
 def default_work():
     return os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "phonebox-kit", "buddy-ref")
 
@@ -351,4 +392,5 @@ def options(argv, opt, positional=False):
 
 
 if __name__ == "__main__":
-    sys.exit(sheet(sys.argv[2:]) if sys.argv[1:2] == ["sheet"] else check(sys.argv[1:]))
+    sys.exit({"sheet": sheet, "preview": preview}[sys.argv[1]](sys.argv[2:]) if sys.argv[1:2] in (["sheet"], ["preview"])
+             else check(sys.argv[1:]))

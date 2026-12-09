@@ -1,0 +1,76 @@
+# An animal of your own for the desk buddy. Copy this file to a folder of yours, name that folder in your panel
+# config (buddy_dirs = ["buddies"], relative to the config file) and set [buddy] species to the file's name
+# without .toml. Look at it before it goes on the panel:
+#
+#   python3 tools/buddy-check.py preview out.png examples/buddies/frog.toml
+#
+# The animal is drawn 5 times a second; one tick is a fifth of a second.
+
+color = "#7bd66a"          # the body: "#rrggbb", or white dim yellow cyan green purple red blue pink
+
+# How rows are placed.
+#   "grid"    as typed: every pose sits on one character grid, so what lines up here lines up on the panel.
+#   "centre"  the way the original device does it: each row is trimmed and centred on its own.
+align = "grid"
+
+# The poses. Each is a few rows of text; they need not be padded to the same width. Single quotes keep
+# backslashes as they are.
+[poses]
+rest  = ['  _    _  ', ' (o)--(o) ', ' /  __  \ ', ' \______/ ']
+blink = ['  _    _  ', ' (-)--(-) ', ' /  __  \ ', ' \______/ ']
+wide  = ['  _    _  ', ' (O)--(O) ', ' /  __  \ ', ' \______/ ']
+croak = ['  _    _  ', ' (o)--(o) ', ' /  oo  \ ', '(\______/)']
+think = ['  _    _  ', ' (o)--(o) ', ' /  ..  \ ', ' \______/ ']
+happy = ['  _    _  ', ' (^)--(^) ', ' / \__/ \ ', ' \______/ ']
+jump  = ['  _    _  ', ' (^)--(^) ', ' / \__/ \ ', ' \______/ ', ' /      \ ']
+dizzy = ['  _    _  ', ' (@)--(@) ', ' /  ~~  \ ', ' \______/ ']
+doze  = ['          ', '  _    _  ', ' (-)--(-) ', '/___..___\']
+
+# The seven states. Only [idle] is required; a state you leave out shows idle.
+#   every      ticks per step (5 = one second)
+#   steps      pose names, shown in turn, round and round. A step can also move the pose:
+#              { pose = "jump", y = -0.5 } is half a row up; x moves it sideways, in characters.
+#   shake      jiggle left and right every tick by this many characters
+#   particles  ready-made: "zzz" "dots" "alert" "confetti" "hearts" "stars"; or your own (see [heart])
+[idle]
+every = 5
+steps = ["rest", "rest", "rest", "blink", "rest", "rest", "croak", "rest", "rest", "blink", "rest", "wide"]
+
+[sleep]
+every = 10
+steps = ["doze"]
+particles = ["zzz"]
+
+[busy]
+every = 5
+steps = ["think", "rest", "think", "blink"]
+particles = ["dots"]
+
+[attention]
+every = 3
+steps = ["wide", "wide", { pose = "wide", y = -0.25 }, "wide"]
+shake = 0.1
+particles = ["alert"]
+
+[celebrate]
+every = 2
+steps = ["happy", { pose = "jump", y = -0.6 }, { pose = "jump", y = -1.0 }, { pose = "jump", y = -0.6 }]
+particles = ["confetti"]
+
+[dizzy]
+every = 4
+steps = [{ pose = "dizzy", x = -0.3 }, { pose = "dizzy", x = 0.3 }]
+particles = ["stars"]
+
+# A particle of your own: text (or frames = ["a", "b"] shown in turn, one per `every` ticks), a color, and where:
+# x characters right of the animal's middle, y rows below the top of its first row (negative is above).
+# Nothing is drawn higher than about 3 rows above the animal: that is the top of the device's screen, kept here.
+# dx, dy move it each tick for `period` ticks, then it starts over; phase shifts when it starts; blink = 2 shows
+# it two ticks on, two off; path = [[x, y], ...] steps through fixed places instead.
+[heart]
+every = 5
+steps = ["happy", "happy", "blink", "happy"]
+particles = [
+  "hearts",
+  { text = "<3", color = "pink", x = -1.0, y = -2.0, blink = 4 },
+]

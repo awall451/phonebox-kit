@@ -19,6 +19,8 @@ import sys
 import tomllib
 import urllib.request
 
+import own_buddy
+
 KIT = os.path.dirname(os.path.abspath(__file__))
 PHONEBOX_URL = os.environ.get("PHONEBOX_URL", "http://127.0.0.1:8765").rstrip("/")
 
@@ -75,8 +77,12 @@ def buddy_data(buddy):
     species = buddy.get("species", "cat")
     with open(os.path.join(KIT, "third-party", "claude-desktop-buddy-species.json"), encoding="utf-8") as f:
         every = json.load(f)
+    own = own_buddy.find(species, buddy.get("_dirs", []))     # an animal of the user's own wins over a built-in one
+    if own:
+        try: every[species] = own_buddy.compile_animal(own)
+        except own_buddy.Bad as e: sys.exit(str(e))
     if species not in every:
-        sys.exit(f"[buddy] species '{species}' is not one of: {', '.join(sorted(every))}")
+        sys.exit(f"[buddy] species '{species}' is not a .toml file in your buddy_dirs and not one of: {', '.join(sorted(every))}")
     fields = ["name: " + json.dumps(buddy.get("name") or species.capitalize(), ensure_ascii=False),
               "color: " + json.dumps(every[species]["color"])]
     if buddy.get("inbox_key"):
@@ -140,7 +146,7 @@ def main(argv):
         conf = tomllib.load(f)
     base = os.path.dirname(path)
     dirs = [os.path.join(base, d) for d in conf.get("tile_dirs", [])] + [os.path.join(KIT, "tiles")]
-    buddy = conf.get("buddy", {})
+    buddy = dict(conf.get("buddy", {}), _dirs=[os.path.join(base, d) for d in conf.get("buddy_dirs", [])])
 
     cfg = call("GET", "/api/settings")
     before = json.loads(json.dumps(cfg))

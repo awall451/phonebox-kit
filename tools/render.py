@@ -48,7 +48,11 @@ def main(argv):
     chrome = next((c for c in ("google-chrome-stable", "google-chrome", "chromium", "chromium-browser") if shutil.which(c)), None)
     if not chrome: sys.exit("Chrome or Chromium not found on the PATH")
     feed = json.load(open(opt["--feed"], encoding="utf-8")) if "--feed" in opt else {}
-    buddy = tomllib.load(open(opt["--config"], "rb")).get("buddy", {}) if "--config" in opt else {}
+    buddy = {}
+    if "--config" in opt:
+        conf = tomllib.load(open(opt["--config"], "rb"))
+        base = os.path.dirname(os.path.abspath(opt["--config"]))
+        buddy = dict(conf.get("buddy", {}), _dirs=[os.path.join(base, d) for d in conf.get("buddy_dirs", [])])
     now = "null"
     if "--clock" in opt:
         h, m = opt["--clock"].split(":")
