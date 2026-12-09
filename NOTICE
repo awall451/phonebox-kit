@@ -1,0 +1,5 @@
+phonebox-kit
+
+The animal art and animation logic in third-party/ and the buddy tile derive
+from Anthropic's claude-desktop-buddy, also MIT; see
+third-party/claude-desktop-buddy.LICENSE.
