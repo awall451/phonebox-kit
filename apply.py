@@ -78,19 +78,44 @@ def buddy_data(buddy):
     with open(os.path.join(KIT, "third-party", "claude-desktop-buddy-species.json"), encoding="utf-8") as f:
         every = json.load(f)
     own = own_buddy.find(species, buddy.get("_dirs", []))     # an animal of the user's own wins over a built-in one
+    pixel = pixel_animal(species) if not own else None
     if own:
         try: every[species] = own_buddy.compile_animal(own)
         except own_buddy.Bad as e: sys.exit(str(e))
-    if species not in every:
-        sys.exit(f"[buddy] species '{species}' is not a .toml file in your buddy_dirs and not one of: {', '.join(sorted(every))}")
-    fields = ["name: " + json.dumps(buddy.get("name") or species.capitalize(), ensure_ascii=False),
-              "color: " + json.dumps(every[species]["color"])]
+    if pixel is None and species not in every:
+        sys.exit(f"[buddy] species '{species}' is not a .toml file in your buddy_dirs and not one of: "
+                 + ", ".join(sorted(list(every) + pixel_species())))
+    animal = pixel or every[species]
+    fields = ["name: " + json.dumps(buddy.get("name") or animal.get("name") or species.capitalize(), ensure_ascii=False),
+              "color: " + json.dumps(animal["color"])]
     if buddy.get("inbox_key"):
         fields += ["inboxKey: " + json.dumps(buddy["inbox_key"]),
                    "inboxLabel: " + json.dumps(buddy.get("inbox_label") or "waiting", ensure_ascii=False)]
-    # "js" is JavaScript source (an object of seven functions), so it goes in as code, not as a JSON string
-    fields.append("states: " + every[species]["js"])
+    if pixel:
+        # a pixel animal: its sprite, what it says (unless speech = false) and the animation code shared with rocky-tile.html
+        with open(os.path.join(KIT, "pixel", "pixel-core.js"), encoding="utf-8") as f:
+            core = f.read().strip()
+        fields += ['kind: "pixel"', "sprite: " + json.dumps(pixel["sprite"], separators=(",", ":"))]
+        if buddy.get("speech", True) and pixel.get("say"):
+            fields.append("say: " + json.dumps(pixel["say"], ensure_ascii=False))
+        fields.append("core: " + core)
+    else:
+        # "js" is JavaScript source (an object of seven functions), so it goes in as code, not as a JSON string
+        fields.append("states: " + every[species]["js"])
     return ("{" + ", ".join(fields) + "}").replace("</", "<\\/")
+
+
+def pixel_species():
+    d = os.path.join(KIT, "pixel")
+    return sorted(f[:-5] for f in os.listdir(d) if f.endswith(".json")) if os.path.isdir(d) else []
+
+
+def pixel_animal(species):
+    """A pixel animal from the kit's pixel/ folder (tools/rocky-sprite.mjs writes rocky-pixel.json), or None."""
+    if species not in pixel_species():
+        return None
+    with open(os.path.join(KIT, "pixel", species + ".json"), encoding="utf-8") as f:
+        return json.load(f)
 
 
 def widget(w, dirs, buddy):

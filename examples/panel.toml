@@ -12,7 +12,9 @@ buddy_dirs = []
 
 [buddy]
 species = "cat"              # axolotl blob cactus capybara cat chonk dragon duck ghost goose mushroom octopus owl
-                             # penguin rabbit robot snail turtle; or the name of a .toml file in buddy_dirs
+                             # penguin rabbit robot snail turtle; or the name of a .toml file in buddy_dirs;
+                             # or "rocky-pixel", Rocky in pixel art (see README)
+#speech = false              # a pixel animal's own lines under it are the default; false shows the buddy's labels
 name = ""                    # the pet's name; empty shows the species name
 # Optional: a pushed value {total: N} meaning "N things are waiting for you". Push it from a script of your own:
 #   curl -X POST 'http://127.0.0.1:8765/api/push/my-inbox?ttl=300' -H 'content-type: application/json' -d '{"total": 2}'

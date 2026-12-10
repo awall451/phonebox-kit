@@ -227,8 +227,22 @@ for (const [name, pose] of Object.entries(D.poses)) {
   const f = frame(D, pose);
   frames[name] = { r: f.rows.map(pack).join('/'), ax: f.ax, ay: f.ay };
 }
-const data = JSON.stringify({ w: D.w, h: D.h, refl: 41, pal, frames });
+const sprite = { w: D.w, h: D.h, refl: 41, pal, frames };
+const data = JSON.stringify(sprite);
 const tpl = fs.readFileSync(path.join(here, 'rocky-sprite.template.html'), 'utf8');
+const core = fs.readFileSync(path.join(here, '..', 'pixel', 'pixel-core.js'), 'utf8').trim();
 const outFile = process.argv[3] || path.join(here, '..', 'tiles', 'rocky-tile.html');
-fs.writeFileSync(outFile, tpl.replace('/*SPRITE*/null', () => data));
+fs.writeFileSync(outFile, tpl.replace('/*SPRITE*/null', () => data).replace('/*PIXEL_CORE*/null', () => core));
 console.log(outFile, fs.statSync(outFile).size, 'bytes,', Object.keys(frames).length, 'frames');
+
+// The same animal for the buddy tile (species = "rocky-pixel"; apply.py reads this file): the sprite, a
+// default name, the colour of its level and bars, and what it says under itself in each of the buddy's states.
+// Written only by a default build, so trying a palette into another file leaves the buddy as it is.
+if (!process.argv[3]) {
+  const buddy = { name: 'Rocky', color: pal.e, sprite,
+    say: { idle: 'All quiet. Rocky watch.', busy: 'Rocky work.', busy3: 'Work work work.', attention: 'Question? Rocky need you.',
+           dizzy: 'Bad bad bad.', celebrate: 'Good good good. Fist my bump.', sleep: 'Rocky sleep. You watch.', heart: 'All clear.' } };
+  const jsonFile = path.join(here, '..', 'pixel', 'rocky-pixel.json');
+  fs.writeFileSync(jsonFile, JSON.stringify(buddy) + '\n');
+  console.log(jsonFile, fs.statSync(jsonFile).size, 'bytes');
+}
