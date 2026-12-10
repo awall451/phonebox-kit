@@ -40,6 +40,7 @@ position = 0                 # where a newly created page goes in the page list;
   options = { status = true, weather = true }
 
   # One of our tiles: `tile` names an HTML file; it becomes a PhoneBox "Custom HTML" widget.
+  # For the pixel-art buddy instead, use tile = "rocky-tile.html" (it takes no [buddy] settings).
   [[page.widget]]
   id = "buddy"
   tile = "buddy-tile.html"

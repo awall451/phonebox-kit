@@ -13,6 +13,7 @@ Built and used on Linux. The tiles work anywhere PhoneBox does; the scripts and 
 | | |
 |---|---|
 | ![buddy](docs/img/buddy.png) | **Desk buddy.** An ASCII animal whose mood follows your Claude Code sessions: busy, needs you, done, asleep. 18 animals from Anthropic's claude-desktop-buddy, animated the way the original firmware does it. |
+| ![rocky](docs/img/rocky.png) | **Rocky.** A second desk buddy, in pixel art: a small alien made of stone blocks who works, asks, fist-bumps and sleeps with your sessions, and speaks in notes. |
 | ![player](docs/img/player.png) | **Music bar.** Cover, song, transport, mute, volume and a seek bar in one two-row tile. |
 | ![devices](docs/img/device-strip.png) | **Spotify device picker.** One button per device; tap to move playback there. |
 
@@ -21,6 +22,7 @@ Built and used on Linux. The tiles work anywhere PhoneBox does; the scripts and 
 | Path | What it is | Needs |
 |---|---|---|
 | `tiles/buddy-tile.html` | The desk buddy. Mood from PhoneBox's own session feed; name, level, fed / mood / energy bars, three latest sessions | nothing; level and fed bar need `buddy-push.py` |
+| `tiles/rocky-tile.html` | Rocky, a pixel-art desk buddy. Mood from PhoneBox's own session feed, like the buddy; shows the names of the sessions behind the mood | nothing |
 | `tiles/player-tile.html` | Music bar for the Spotify app on the computer | `playerctl`, `wpctl` |
 | `tiles/device-strip.html` | Spotify device picker | `spotify-devices.py` and its timer |
 | `tiles/ziggurat-tile.html` | A full page for [Ziggurat](https://github.com/awall451/ziggurat), which runs teams of coding agents: one row per team (state, cycles today, spend, what waits on you); tap a row for that team's latest agent tree | `ziggurat-push.py` |
@@ -36,6 +38,7 @@ Built and used on Linux. The tiles work anywhere PhoneBox does; the scripts and 
 | `tools/render.py` | Draws a tile off the panel with made-up data and saves a PNG | Chrome or Chromium |
 | `tools/check-private.py` | Push guard: refuses to publish if a tracked file contains a string from your private list | |
 | `own_buddy.py`, `examples/buddies/` | Animals of your own for the buddy, from a `.toml` file of poses | |
+| `tools/rocky-sprite.mjs`, `tools/rocky-sprite.template.html` | Draw Rocky's frames as pixel maps and build `tiles/rocky-tile.html`. Only needed to change the drawing; the built tile is in the repository | `node` |
 | `tools/buddy-demo.py` | Plays the buddy's moods on the panel, one after another, for a look at the animations. The line under the animal says "demo" meanwhile | |
 | `tools/buddy-check.py` | Proves the buddy tile draws what the claude-desktop-buddy firmware draws, and makes side-by-side pictures | `git`, `g++`, `node` |
 | `third-party/` | The animals: `parse_buddies.py` translates claude-desktop-buddy's C++ state functions to JavaScript | |
@@ -120,6 +123,30 @@ rows of text, the order they play in for each mood, and particles (ready-made `z
 By default your rows are placed on one character grid, exactly as typed (`align = "grid"`); `align = "centre"`
 places them the way the device does. These animals are yours: `tools/buddy-check.py` has no firmware to compare
 them with, so the preview picture is the check.
+
+### Rocky, the pixel buddy
+
+`tiles/rocky-tile.html` is a separate tile, not one of the buddy's animals: a small canvas sprite in place of
+characters. Use it like any other tile (`tile = "rocky-tile.html"`); it needs no feeder and takes no `[buddy]`
+settings. Moods are the buddy's, from the same session feed, with one more: three or more working sessions
+make him work faster.
+
+It is made to be cheap, because every frame a tile draws makes the panel's browser draw too, which matters on
+a small computer or an old phone: the canvas is 73 by 58 pixels and scaled up with CSS by a whole number,
+each frame is painted once and kept, and the canvas is redrawn only when the picture changes. That is about
+one frame a second when all is quiet, two when working, a short faster burst for "needs you", an error or
+"done", and one frame every two and a half seconds asleep. Nothing is drawn while the page is hidden.
+
+To change the drawing (shapes, poses, colours) edit `tools/rocky-sprite.mjs`, or the tile's page and timing in
+`tools/rocky-sprite.template.html`, then build and look at it off the panel:
+
+```bash
+node tools/rocky-sprite.mjs            # or: node tools/rocky-sprite.mjs dusk   (grey-brown stone)
+python3 tools/render.py tiles/rocky-tile.html out.png --feed my-feed.json --size 500x200
+```
+
+where `my-feed.json` holds made-up sessions, for example
+`{"work": {"sessions": [{"name": "alpha", "status": "busy"}]}}`.
 
 ### Checking the buddy against the firmware
 
