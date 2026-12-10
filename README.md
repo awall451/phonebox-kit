@@ -130,7 +130,12 @@ them with, so the preview picture is the check.
 `tiles/rocky-tile.html` is a separate tile, not one of the buddy's animals: a small canvas sprite in place of
 characters. Use it like any other tile (`tile = "rocky-tile.html"`); it needs no feeder and takes no `[buddy]`
 settings. Moods are the buddy's, from the same session feed, with one more: three or more working sessions
-make him work faster.
+make him work faster. "Done" is for a session that went from working to idle, as with the buddy; a session
+closed mid-work does not count.
+
+A tap on him opens the `work` page. Pages are set per screen, so `apply.py` turns the tap off when a screen
+that shows Rocky's page does not also show `work`. To choose yourself, give the widget `tap = "ai"` (any page
+id) or `tap = ""` (a tap does nothing).
 
 He can also be the buddy's animal, with the buddy's name, level, bars and session list beside him:
 

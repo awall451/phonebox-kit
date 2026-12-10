@@ -15,6 +15,7 @@ The config format is described in examples/panel.toml. Needs Python 3.11 or newe
 """
 import json
 import os
+import re
 import sys
 import tomllib
 import urllib.request
@@ -64,9 +65,18 @@ def find_tile(name, dirs):
     sys.exit(f"tile {name} not found in: {', '.join(dirs)}")
 
 
-def tile_html(name, dirs, buddy):
+TAP_PAGE = re.compile(r"/\*TAP_PAGE\*/'([^']*)'")
+
+
+def tile_html(name, dirs, buddy, tap=None, on_screen=None):
+    """The tile's HTML. A tile with a TAP_PAGE line opens that page on a tap: `tap` (the widget's own setting)
+    replaces the page, "" turns the tap off; without it, on_screen(page) False also turns it off."""
     with open(find_tile(name, dirs), encoding="utf-8") as f:
         html = f.read()
+    found = TAP_PAGE.search(html)
+    if found:
+        page = tap if tap is not None else found.group(1) if not on_screen or on_screen(found.group(1)) else ""
+        html = html[:found.start()] + "/*TAP_PAGE*/" + json.dumps(page) + html[found.end():]
     if "/*BUDDY_DATA*/null" in html:
         html = html.replace("/*BUDDY_DATA*/null", buddy_data(buddy))
     return html
@@ -118,11 +128,11 @@ def pixel_animal(species):
         return json.load(f)
 
 
-def widget(w, dirs, buddy):
+def widget(w, dirs, buddy, on_screen=None):
     """A widget as PhoneBox stores it. `tile = "x.html"` makes a Custom HTML widget from that file."""
     out = {"id": w["id"], "type": "html" if "tile" in w else w["type"], "x": w["x"], "y": w["y"], "w": w["w"], "h": w["h"]}
     if "tile" in w:
-        out["options"] = {"html": tile_html(w["tile"], dirs, buddy), "url": "", "transparent": w.get("transparent", True)}
+        out["options"] = {"html": tile_html(w["tile"], dirs, buddy, w.get("tap"), on_screen), "url": "", "transparent": w.get("transparent", True)}
     elif "options" in w:
         out["options"] = w["options"]
     return out
@@ -190,7 +200,11 @@ def main(argv):
         if "before" in p:   # screens list their pages in this global order
             cfg["pages"].remove(found)
             cfg["pages"].insert(next(i for i, x in enumerate(cfg["pages"]) if x["id"] == p["before"]), found)
-        widgets = [widget(w, dirs, buddy) for w in p.get("widget", [])]
+        # a tile's tap may open another page: only where every screen that shows this page also shows that one
+        # (no screens set up = every screen shows every page)
+        screens = [s["pages"] for s in conf["screen"]] if "screen" in conf else [ph.get("pages", []) for ph in cfg.get("phones", [])]
+        on_screen = lambda target, here=p["id"]: all(target in pages for pages in screens if here in pages)
+        widgets = [widget(w, dirs, buddy, on_screen) for w in p.get("widget", [])]
         old = next((x for x in before["pages"] if x["id"] == p["id"]), {})
         changes += differences({k: old.get(k) for k in ("title", "icon") if k in p}, {k: p[k] for k in ("title", "icon") if k in p}, f"page {p['id']}")
         changes += differences(old.get("widgets", []), widgets, f"page {p['id']}.widgets")

@@ -1,7 +1,8 @@
 <!-- Rocky, pixel version: a desk buddy for a PhoneBox "Custom HTML" widget.
      A small alien made of stone blocks (a boulder carapace on five thick arms, no face) whose
      mood follows your AI coding sessions (PhoneBox's 'work' feed): working, needs you, done,
-     trouble, asleep. He speaks in notes. Tap him to open the sessions page.
+     trouble, asleep. He speaks in notes. Tap him to open the sessions page (TAP_PAGE below; apply.py turns
+     the tap off where that page is not on the screen, or takes `tap = "..."` from the widget's config).
      Original pixel art, drawn by tools/rocky-sprite.mjs; tiles/rocky-tile.html is built from
      tools/rocky-sprite.template.html (this page) and pixel/pixel-core.js (the animation, shared with the
      buddy tile), so edit those and run the script again.
@@ -29,6 +30,8 @@
 (function () {
   var S = /*SPRITE*/null;
   if (!S) return;
+  // The page a tap opens; '' = a tap does nothing. apply.py rewrites this line's value (see README).
+  var TAP_PAGE = /*TAP_PAGE*/'work';
 
   // The animation (pixel/pixel-core.js, filled in by tools/rocky-sprite.mjs); this page is the text around it.
   var cv = document.getElementById('cv'), core = (/*PIXEL_CORE*/null)(S, cv), W = core.W, H = core.H, wake = core.wake;
@@ -53,17 +56,27 @@
   window.addEventListener('resize', fit);
 
   var say = document.getElementById('say'), sub = document.getElementById('sub');
-  var last = { sessions: [] }, doneUntil = 0, wasBusy = false;
+  var last = { sessions: [] }, doneUntil = 0, wasWorking = {};
+  function working(s) { return !s.waitingFor && (s.status === 'busy' || s.status === 'working'); }
+  // "Done" is for a session that was working and is now idle. Not for one that stopped to ask (that is
+  // "Needs you"), went into error, or disappeared from the list (closed mid-work). Called once per new feed.
+  function noteFinished() {
+    var now = {};
+    (last.sessions || []).forEach(function (s) {
+      var id = s.id || s.name; if (!id) return;
+      now[id] = working(s);
+      if (wasWorking[id] && !now[id] && !s.waitingFor && s.status !== 'waiting' && s.status !== 'error') doneUntil = Date.now() + 20000;
+    });
+    wasWorking = now;
+  }
   function label(s) { return s.name || s.project || s.tool || 'session'; }
   function think() {
     fit();   // the tile can start with no height; measure again until it has one
     var ss = last.sessions || [];
     var asking = ss.filter(function (s) { return s.waitingFor || s.status === 'waiting'; });
     var errors = ss.filter(function (s) { return s.status === 'error'; });
-    var busy = ss.filter(function (s) { return !s.waitingFor && (s.status === 'busy' || s.status === 'working'); });
+    var busy = ss.filter(working);
     var d = new Date(), now = d.getTime(), h = d.getHours() + d.getMinutes() / 60;
-    if (wasBusy && !busy.length && !asking.length && !errors.length) doneUntil = now + 20000;
-    wasBusy = busy.length > 0;
     var m, line, s2;
     if (asking.length) { m = 'asking'; line = 'Question? Rocky need you.'; s2 = asking.map(label).join(' · '); }
     else if (errors.length) { m = 'error'; line = 'Bad bad bad.'; s2 = errors.map(label).join(' · '); }
@@ -78,8 +91,8 @@
   }
 
   // PhoneBox re-sends freely: the handler only stores the data and re-thinks; the same mood never restarts.
-  if (window.phonebox) phonebox.on('work', function (w) { last = w || { sessions: [] }; think(); });
-  document.body.addEventListener('click', function () { if (window.phonebox) phonebox.goto('work'); });
+  if (window.phonebox) phonebox.on('work', function (w) { last = w || { sessions: [] }; noteFinished(); think(); });
+  document.body.addEventListener('click', function () { if (TAP_PAGE && window.phonebox) phonebox.goto(TAP_PAGE); });
   think(); wake();
   setInterval(think, 5000);
 })();
