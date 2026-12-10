@@ -1,6 +1,7 @@
 # Plan: Carl's pixel Rocky as a buddy animal
 
-Status: draft, waiting for the owner's approval. Nothing is implemented yet.
+Status: approved with all defaults, except that PR #1 is not merged yet: this work sits on top of the PR's
+head (`d7e952a`) until both are judged ready. Implemented on this branch.
 
 ## TL;DR
 
@@ -60,8 +61,9 @@ New file `pixel/pixel-core.js`: one function expression, Carl's code moved, not 
   ASCII animals keep `states: {...}` and no `kind`; everything about them, including the lines between
   `BUDDY-GEOMETRY-BEGIN` and `-END`, stays as it is.
 - When `kind` is `"pixel"`, the tile gives the core its own canvas in the left column (the ASCII `#pet` canvas
-  is hidden), scaled by a whole number: `floor(0.6 * tile height / 58)`, so every sprite pixel is the same
-  size. On the phone's buddy tile (1385 x 877) that is 9, a 657 x 522 canvas (see the mock picture).
+  is hidden), scaled by a whole number of screen pixels: `floor(0.6 * tile height * devicePixelRatio / 58)`
+  device pixels per sprite pixel. Counted in device pixels because a phone tile can be only about 230 CSS
+  pixels high (device pixel ratio 3): whole CSS pixels would give 2x there, device pixels give 7.
 - Our `draw()` keeps running as today and decides the mood. Instead of drawing ASCII it calls
   `core.setMood(MAP[m])`, which does nothing when the mood is the same; the core paces its own frames (about
   one a second when quiet, Carl's numbers), so the 50 ms `draw()` loop costs nothing extra.
@@ -134,12 +136,10 @@ the 18 ASCII animals and your own `.toml` animals, `third-party/`, the geometry 
 Not checkable off the device: speed and smoothness on the phone's old WebView, and how
 `image-rendering: pixelated` looks there (Carl's tile relies on it too; neither has been tried on a panel).
 
-## 9. Open questions
+## 9. Decisions (answered)
 
-1. With pixel Rocky, Carl's speech lines replace "Busy" / "Needs you" under the animal (default: yes)?
-2. "All clear" (Ziggurat inbox empty) shows the quiet animation with the label "All clear." (default: yes)?
-3. Merge Carl's PR #1 as it is first (merge commit), and our integration lands on top as a follow-up
-   (default: yes; if not, this branch starts from his PR head instead)?
-4. The name Rocky and the book lines stay in the public kit (Carl flagged it as a fan reference) (default: yes)?
-5. Level and bar colour for pixel Rocky: his sandstone `#c28f58` (default), or keep the buddy's orange
-   `#e8825a`?
+1. With pixel Rocky, Carl's speech lines replace "Busy" / "Needs you" under the animal: yes.
+2. "All clear" shows the quiet animation with the label "All clear.": yes.
+3. PR #1 is not merged until both are judged ready; this branch is built on the PR's head instead.
+4. The name Rocky and the book lines stay in the public kit: yes.
+5. Level and bar colour for pixel Rocky: his sandstone `#c28f58`.

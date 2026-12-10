@@ -13,7 +13,7 @@ Built and used on Linux. The tiles work anywhere PhoneBox does; the scripts and 
 | | |
 |---|---|
 | ![buddy](docs/img/buddy.png) | **Desk buddy.** An ASCII animal whose mood follows your Claude Code sessions: busy, needs you, done, asleep. 18 animals from Anthropic's claude-desktop-buddy, animated the way the original firmware does it. |
-| ![rocky](docs/img/rocky.png) | **Rocky.** A second desk buddy, in pixel art: a small alien made of stone blocks who works, asks, fist-bumps and sleeps with your sessions, and speaks in notes. |
+| ![rocky](docs/img/rocky.png) | **Rocky.** A second desk buddy, in pixel art: a small alien made of stone blocks who works, asks, fist-bumps and sleeps with your sessions, and speaks in notes. A tile of his own, or the buddy's animal (`species = "rocky-pixel"`). |
 | ![player](docs/img/player.png) | **Music bar.** Cover, song, transport, mute, volume and a seek bar in one two-row tile. |
 | ![devices](docs/img/device-strip.png) | **Spotify device picker.** One button per device; tap to move playback there. |
 
@@ -38,7 +38,8 @@ Built and used on Linux. The tiles work anywhere PhoneBox does; the scripts and 
 | `tools/render.py` | Draws a tile off the panel with made-up data and saves a PNG | Chrome or Chromium |
 | `tools/check-private.py` | Push guard: refuses to publish if a tracked file contains a string from your private list | |
 | `own_buddy.py`, `examples/buddies/` | Animals of your own for the buddy, from a `.toml` file of poses | |
-| `tools/rocky-sprite.mjs`, `tools/rocky-sprite.template.html` | Draw Rocky's frames as pixel maps and build `tiles/rocky-tile.html`. Only needed to change the drawing; the built tile is in the repository | `node` |
+| `tools/rocky-sprite.mjs`, `tools/rocky-sprite.template.html` | Draw Rocky's frames as pixel maps and build `tiles/rocky-tile.html` and `pixel/rocky-pixel.json`. Only needed to change the drawing; what they build is in the repository | `node` |
+| `pixel/` | Pixel animals for the buddy: `pixel-core.js` is Rocky's animation (shared by both tiles), `rocky-pixel.json` his frames and lines | |
 | `tools/buddy-demo.py` | Plays the buddy's moods on the panel, one after another, for a look at the animations. The line under the animal says "demo" meanwhile | |
 | `tools/buddy-check.py` | Proves the buddy tile draws what the claude-desktop-buddy firmware draws, and makes side-by-side pictures | `git`, `g++`, `node` |
 | `third-party/` | The animals: `parse_buddies.py` translates claude-desktop-buddy's C++ state functions to JavaScript | |
@@ -131,14 +132,28 @@ characters. Use it like any other tile (`tile = "rocky-tile.html"`); it needs no
 settings. Moods are the buddy's, from the same session feed, with one more: three or more working sessions
 make him work faster.
 
+He can also be the buddy's animal, with the buddy's name, level, bars and session list beside him:
+
+```toml
+[buddy]
+species = "rocky-pixel"      # the pixel/rocky-pixel.json animal; name defaults to "Rocky"
+speech = true                # his lines under him ("Rocky work.", "Question? Rocky need you."); false: the buddy's own labels
+```
+
+The buddy tile then decides the mood as it always does (its "Done", its night hours, `buddy-demo.py`) and
+hands it to his animation: idle and "All clear" are quiet, busy is busy (faster with three or more working),
+needs you is asking, an error is his red one, done is the fist bump, asleep is asleep. He is scaled by a whole
+number of screen pixels to about 60% of the tile's height. Nothing else in the buddy changes.
+
 It is made to be cheap, because every frame a tile draws makes the panel's browser draw too, which matters on
 a small computer or an old phone: the canvas is 73 by 58 pixels and scaled up with CSS by a whole number,
 each frame is painted once and kept, and the canvas is redrawn only when the picture changes. That is about
 one frame a second when all is quiet, two when working, a short faster burst for "needs you", an error or
 "done", and one frame every two and a half seconds asleep. Nothing is drawn while the page is hidden.
 
-To change the drawing (shapes, poses, colours) edit `tools/rocky-sprite.mjs`, or the tile's page and timing in
-`tools/rocky-sprite.template.html`, then build and look at it off the panel:
+To change the drawing (shapes, poses, colours) edit `tools/rocky-sprite.mjs`, the animation and its timing in
+`pixel/pixel-core.js`, or his tile's page in `tools/rocky-sprite.template.html`, then build and look at it off
+the panel (the build rewrites both `tiles/rocky-tile.html` and `pixel/rocky-pixel.json`):
 
 ```bash
 node tools/rocky-sprite.mjs            # or: node tools/rocky-sprite.mjs dusk   (grey-brown stone)

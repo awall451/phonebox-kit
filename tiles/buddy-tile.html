@@ -18,7 +18,12 @@
      functions translated to JavaScript (third-party/parse_buddies.py), art unchanged; each draws one tick of its
      animation through the four buddy* calls below, which place every character exactly where src/buddy.cpp
      places it on the device's home screen (its 2x mode). tools/buddy-check.py proves that against the firmware's
-     own C++. What differs on purpose (the font, no screen edge, the background) is listed above cell(). -->
+     own C++. What differs on purpose (the font, no screen edge, the background) is listed above cell().
+
+     Or a pixel animal (species "rocky-pixel"): then BUDDY_DATA has kind "pixel", the sprite, the lines it says
+     and the animation itself (pixel/pixel-core.js, Carl Herbst's Rocky from tiles/rocky-tile.html). It gets its
+     own canvas, scaled up by a whole number; this tile still decides the mood and maps it to the animal's
+     (PIXEL_MOOD below). -->
 <style>
   html, body { height: 100%; margin: 0; background: transparent; overflow: hidden;
     font-family: Roboto, "Noto Sans", system-ui, sans-serif; color: #e9edf3; -webkit-user-select: none; user-select: none; }
@@ -26,7 +31,10 @@
      shakes and particles), so nothing of it can reach the words beside it. */
   #box { height: 100%; display: flex; align-items: center; gap: 3vh; padding: 0 3vh 0 1vh; box-sizing: border-box; }
   #petcol { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 0; }
-  #pet { display: block; }
+  #pet, #pix { display: block; }
+  #pix { image-rendering: pixelated; image-rendering: crisp-edges; }
+  /* an animal that speaks: its line is longer than ours, so smaller, centred, at most two lines */
+  #box.speech #mood { font-size: 7vh; line-height: 1.12; white-space: normal; text-align: center; max-height: 15.7vh; overflow: hidden; }
   #mood { font-size: 9vh; font-weight: 500; line-height: 1.1; }
   #sub { font-size: 5.8vh; color: #8b93a3; line-height: 1.35; white-space: nowrap; }
   #box.alert #mood { color: #f0b429; }
@@ -49,7 +57,7 @@
   .line.old { color: #8b93a3; }
 </style>
 <div id="box">
-  <div id="petcol"><canvas id="pet"></canvas><div id="mood"></div><div id="sub"></div></div>
+  <div id="petcol"><canvas id="pet"></canvas><canvas id="pix" style="display:none"></canvas><div id="mood"></div><div id="sub"></div></div>
   <div id="side">
     <div id="head"><span id="name"></span><span id="level"></span></div>
     <div id="xp"><div id="xpfill"></div></div>
@@ -138,6 +146,29 @@
   var started = Date.now(), drawnTick = -1, drawnMood = '', slowAt = 0;
   var color = (BUDDY && BUDDY.color) || '#e8825a';
   var INBOX_KEY = (BUDDY && BUDDY.inboxKey) || '', INBOX_LABEL = (BUDDY && BUDDY.inboxLabel) || 'waiting';
+
+  // ---- a pixel animal: our state -> its mood; busy becomes busy3 (faster work) at 3 or more working sessions ----
+  var PIXEL_MOOD = { idle: 'quiet', busy: 'busy', attention: 'asking', dizzy: 'error', celebrate: 'done', sleep: 'asleep', heart: 'quiet' };
+  var pix = null, SAY = (BUDDY && BUDDY.say) || null;
+  function pixelStart() {
+    pix = BUDDY.core(BUDDY.sprite, $('pix'));
+    $('pet').style.display = 'none'; $('pix').style.display = '';
+    pix.wake();
+  }
+  // Whole-number scale in screen pixels, so every sprite pixel is the same size: about 60% of the tile's height.
+  // Counted in device pixels, not CSS pixels: a phone tile can be only ~230 CSS pixels high, where whole CSS
+  // pixels would allow only 2x; at 3 device pixels per CSS pixel the same tile gets 7 screen pixels per sprite pixel.
+  function pixelFit() {
+    var r = window.devicePixelRatio || 1, s = Math.max(1, Math.floor(window.innerHeight * r * 0.6 / pix.H)) / r, c = $('pix');
+    fitted = size();
+    c.style.width = pix.W * s + 'px'; c.style.height = pix.H * s + 'px';
+    $('mood').style.maxWidth = pix.W * s + 'px';
+  }
+  function pixelMood(m, c) { return m === 'busy' && c.busy >= 3 ? 'busy3' : PIXEL_MOOD[m] || 'quiet'; }
+  function label(m, c) {
+    if (!SAY) return LABEL[m];
+    return (m === 'busy' && c.busy >= 3 && SAY.busy3) || SAY[m] || LABEL[m];
+  }
 
   // The area this species draws in, found by running every state through a few minutes of ticks without drawing.
   function measure() {
@@ -249,11 +280,12 @@
   function draw() {
     var c = counts(), m = mood(c), tick = 1 + Math.floor((Date.now() - started) / TICK_MS);   // the firmware's first frame is tick 1
     if (demoMood()) tick = (demo.tick || 1) + Math.floor((Date.now() - demoAt) / TICK_MS);     // a demo starts its animation where it asks
-    if (BUDDY && fitted !== size()) fit();   // the tile can start with no height yet, and can be resized
-    pet(m, tick);
-    if ($('mood').textContent !== LABEL[m]) $('mood').textContent = LABEL[m];
+    if (BUDDY && fitted !== size()) (pix ? pixelFit : fit)();   // the tile can start with no height yet, and can be resized
+    if (pix) pix.setMood(pixelMood(m, c));   // the animal keeps its own pace; the same mood changes nothing
+    else pet(m, tick);
+    var said = label(m, c); if ($('mood').textContent !== said) $('mood').textContent = said;
     var line = sub(c); if ($('sub').textContent !== line) $('sub').textContent = line;
-    var cls = (m === 'attention' || m === 'dizzy') ? 'alert' : ''; if ($('box').className !== cls) $('box').className = cls;
+    var cls = ((m === 'attention' || m === 'dizzy') ? 'alert' : '') + (SAY ? ' speech' : ''); if ($('box').className !== cls) $('box').className = cls;
     if (Date.now() - slowAt >= 1000) slow(c);  // the rest changes slowly: once a second is plenty
   }
   function slow(c) {
@@ -282,7 +314,8 @@
       slowAt = 0; draw();
     });
   }
-  if (BUDDY) measure();
+  if (BUDDY && BUDDY.kind === 'pixel') pixelStart();
+  else if (BUDDY) measure();
   else $('mood').textContent = '(no buddy data)';
   setInterval(draw, TICK_MS / 4);
   draw();
