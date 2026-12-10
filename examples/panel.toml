@@ -92,6 +92,17 @@ icon = "🎵"
   h = 6
   options = { title = "Playlists" }
 
+  # Network quality (feeders/netwatch-push.py, run as phonebox-netwatch.service). Made for three columns by two
+  # rows; tap it for the list of recent bad spells. Put it in place of another widget, for example:
+  #[[page.widget]]
+  #id = "netwatch"
+  #tile = "netwatch-tile.html"
+  #transparent = false
+  #x = 9
+  #y = 0
+  #w = 3
+  #h = 2
+
 # Optional. With more than one screen, say which shows which pages. The id is the PhoneBox app install on that
 # device:  curl -s http://127.0.0.1:8765/api/phones   Leave these out to keep PhoneBox's own setting.
 #[[screen]]

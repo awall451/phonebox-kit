@@ -26,10 +26,12 @@ Built and used on Linux. The tiles work anywhere PhoneBox does; the scripts and 
 | `tiles/player-tile.html` | Music bar for the Spotify app on the computer | `playerctl`, `wpctl` |
 | `tiles/device-strip.html` | Spotify device picker | `spotify-devices.py` and its timer |
 | `tiles/ziggurat-tile.html` | A full page for [Ziggurat](https://github.com/awall451/ziggurat), which runs teams of coding agents: one row per team (state, cycles today, spend, what waits on you); tap a row for that team's latest agent tree | `ziggurat-push.py` |
+| `tiles/netwatch-tile.html` | Network quality in a small tile: is it slow now, and where (wifi, ISP, beyond); six minutes of latency and lost pings; wifi signal; traffic. Tap for the recent bad spells | `netwatch-push.py` |
 | `tiles/alert-strip.html` | One-line weather alert pill: amber for a watch, red for a warning | `nws-alerts-push.py` |
 | `feeders/spotify-playlists-sync.py` | Signs in to Spotify (read-only by itself) and writes one PhoneBox playlist button per playlist, most recently played first | your own Spotify developer app |
 | `feeders/spotify-devices.py` | Lists the Spotify devices that are awake; moves playback to one. Shares the sign-in above | Spotify Premium |
 | `feeders/spotify-volume-link.py` | Copies the computer's volume to Spotify, so the panel's slider sets the volume of whatever device is playing | `pactl`, `playerctl` |
+| `feeders/netwatch-push.py` | Pings the router, the first hop past it and a far address once a second each, reads the wifi link from `iw` and the traffic from `/proc`, and logs each bad spell. No speed test: next to no bandwidth | Linux, `ping`; `iw` for the wifi part |
 | `feeders/nws-alerts-push.py` | Active US National Weather Service alerts for one point | a US location |
 | `feeders/ziggurat-push.py` | Reads team status and each team's latest agent tree from your Ziggurat console and pushes them. Only reads. Its count of things waiting on you can also be the buddy's inbox (`inbox_key = "zig"`) | a [Ziggurat](https://github.com/awall451/ziggurat) console and its token |
 | `feeders/buddy-push.py` | The buddy's level and fed bar, from your token use | [claude-token-tracking-dashboard](https://github.com/awall451/claude-token-tracking-dashboard) running locally. Optional: without it the buddy just has no level and no fed bar |
@@ -68,6 +70,7 @@ can then pull updates here without conflicts).
    systemctl --user enable --now phonebox-nws.timer
    systemctl --user enable --now phonebox-buddy.timer        # only with the token tracker
    systemctl --user enable --now phonebox-ziggurat.timer     # only with a Ziggurat console
+   systemctl --user enable --now phonebox-netwatch.service   # network quality; runs all the time
    loginctl enable-linger "$USER"                            # keep them running when you are logged out
    ```
 4. **Spotify** (only for the playlist buttons and the device picker). Create an app at
@@ -191,6 +194,22 @@ draws the device's own pixels beside the tile's canvas for the frames you name (
 To regenerate the animals from upstream, clone anthropics/claude-desktop-buddy into an empty folder, run
 `python3 -I third-party/parse_buddies.py <clone>/src/buddies third-party/claude-desktop-buddy-species.json`,
 then run the check. To follow a newer upstream, change the pinned commit at the top of `tools/buddy-check.py`.
+
+## Network quality
+
+`netwatch-push.py` answers "is the network slow right now, and where" without a speed test. Once a second it
+pings three places: the router, the first hop past it that answers pings (usually your ISP), and a far address.
+The far address is the whole path, so it decides whether things are well; the nearest place that is also
+unwell is named as where the trouble starts. Router unwell = wifi or the home network; only the ISP hop and
+beyond = the ISP. A nearer router that answers slowly while the far address is fine is not counted: busy
+routers answer pings last, and the traffic through them is fine.
+
+On wifi it also shows the signal (green above -67 dBm, amber to -75, red below), the band, the link rate and
+how many frames had to be sent again. Each bad spell is logged as one JSON line (start, end, where, worst loss
+and latency) to `~/.local/state/phonebox-netwatch.jsonl`, so you can look back at when drops happened.
+
+To see the difference between wifi and a cable, run it on a computer on wifi; one on a cable, next to it, is the
+comparison. `--dry-run` watches for 20 seconds and prints what it would push.
 
 ## Good to know
 
