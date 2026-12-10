@@ -239,24 +239,45 @@ def summarise(samples, kind):
     return s
 
 
-def verdict(places, wired):
-    """How the whole path is doing, and the nearest place that is not well as where the trouble starts.
+def end_of(places):
+    """The farthest place that answered: it stands for the whole path."""
+    return places.get("internet") or places.get("hop") or places.get("router")
 
-    The far address is the whole path, so its level is the verdict's level. A nearer place that looks bad
-    while the far one is fine is not trouble: routers answer pings last when busy, and traffic through them
-    is doing fine. Without a far address (none answered) the nearest place's level stands in."""
+
+def lossy(s):
+    return s["ms"] is None or s["loss"] >= LOSS[0]
+
+
+def slow(s, kind):
+    return s["ms"] is None or level(s["p95"], LATENCY[kind]) != "ok"
+
+
+def verdict(places, wired):
+    """How the whole path is doing, and where the trouble starts.
+
+    The far address is the whole path, so its level is the verdict's level. The trouble is put at the nearest
+    place that has the same kind of problem as the far one: loss if the far one loses pings, else latency.
+    A nearer place's own loss counts only while the far one loses pings too: routers, ISP ones most of all,
+    drop pings addressed to themselves when busy while the traffic through them is fine. Such a place keeps
+    its loss figure but is marked `loss_counts: False`, and its level then comes from its latency alone."""
     if not places:
         return {"level": "bad", "where": "", "text": "No network"}
-    end = places.get("internet") or places.get("hop") or places.get("router")
+    end = end_of(places)
+    path_lossy = lossy(end)
+    for kind, s in places.items():
+        s["loss_counts"] = s is end or path_lossy
+        if not s["loss_counts"] and s["ms"] is not None:
+            s["level"] = level(s["p95"], LATENCY[kind])
     if end["level"] == "ok":
         return {"level": "ok", "where": "", "text": "All good"}
     for kind in ("router", "hop", "internet"):
         s = places.get(kind)
-        if not s or s["level"] == "ok":
+        if not s or not (lossy(s) if path_lossy else slow(s, kind)):
             continue
         where = ("Home network" if wired else "Wifi") if kind == "router" else NAMES[kind]
-        what = "down" if s["ms"] is None else f"{s['loss']}% loss" if s["loss"] >= LOSS[0] else f"slow, {s['p95']:.0f} ms"
+        what = "down" if s["ms"] is None else f"{s['loss']}% loss" if path_lossy else f"slow, {s['p95']:.0f} ms"
         return {"level": end["level"], "where": where, "text": f"{where} {what}"}
+    return {"level": end["level"], "where": "", "text": "Network slow"}
 
 
 # ---------------------------------------------------------------- bad spells
@@ -281,10 +302,10 @@ class Episodes:
             self.open = {"start": int(now - STEP), "end": None, "where": v["where"], "loss": 0, "p95": 0}
         if self.open is not None:
             if notwell:
-                worst_loss = max((s["loss"] for s in places.values()), default=0)
-                worst_p95 = max((s["p95"] or 0 for s in places.values()), default=0)
-                self.open["loss"] = max(self.open["loss"], worst_loss)
-                self.open["p95"] = max(self.open["p95"], round(worst_p95))
+                end = end_of(places)  # the whole path: what traffic actually saw
+                if end:
+                    self.open["loss"] = max(self.open["loss"], end["loss"])
+                    self.open["p95"] = max(self.open["p95"], round(end["p95"] or 0))
             elif self.good_run >= 2:
                 self.open["end"] = int(now - STEP)
                 self._log(self.open)
@@ -351,7 +372,7 @@ class Watch:
 
     def step(self, now):
         self.targets(now)
-        places, hops = {}, []
+        places, hosts = {}, {}
         for kind, p in self.pingers.items():
             recent = p.since(now - STEP)
             got = [ms for ms in recent if ms is not None]
@@ -361,13 +382,13 @@ class Watch:
                 continue
             s = summarise(p.since(now - WINDOW), kind)
             if s:
-                places[kind] = s
-                hops.append(dict(s, kind=kind, name=NAMES[kind], host=p.host,
-                                 hist=list(self.hist[kind]), lost=list(self.lost[kind])))
+                places[kind], hosts[kind] = s, p.host
 
         wifi = self.wifi_part()
         rate = self.rate_part()
-        v = verdict(places, wired=wifi is None)
+        v = verdict(places, wired=wifi is None)  # also marks whose loss counts
+        hops = [dict(s, kind=kind, name=NAMES[kind], host=hosts[kind],
+                     hist=list(self.hist[kind]), lost=list(self.lost[kind])) for kind, s in places.items()]
         if wifi and wifi.get("connected") is False:
             v = {"level": "bad", "where": "Wifi", "text": "Wifi not connected"}
         self.episodes.step(now, v, places)

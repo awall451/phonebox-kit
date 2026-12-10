@@ -200,9 +200,10 @@ then run the check. To follow a newer upstream, change the pinned commit at the 
 `netwatch-push.py` answers "is the network slow right now, and where" without a speed test. Once a second it
 pings three places: the router, the first hop past it that answers pings (usually your ISP), and a far address.
 The far address is the whole path, so it decides whether things are well; the nearest place that is also
-unwell is named as where the trouble starts. Router unwell = wifi or the home network; only the ISP hop and
-beyond = the ISP. A nearer router that answers slowly while the far address is fine is not counted: busy
-routers answer pings last, and the traffic through them is fine.
+unwell in the same way (lost pings, or else slow ones) is named as where the trouble starts. Router unwell =
+wifi or the home network; only the ISP hop and beyond = the ISP. A nearer router that answers slowly or drops
+pings while the far address is fine is not counted, and its drops are not drawn: busy routers, ISP ones most
+of all, answer pings to themselves last, and the traffic through them is fine.
 
 On wifi it also shows the signal (green above -67 dBm, amber to -75, red below), the band, the link rate and
 how many frames had to be sent again. Each bad spell is logged as one JSON line (start, end, where, worst loss
