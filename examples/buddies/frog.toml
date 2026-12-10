@@ -62,6 +62,8 @@ every = 4
 steps = [{ pose = "dizzy", x = -0.3 }, { pose = "dizzy", x = 0.3 }]
 particles = ["stars"]
 
+# Text is not limited to ASCII: an emoji works as a particle if the panel's font has it (it keeps its own
+# colours and is wider than one character, so leave room; single-symbol emoji only, no skin tones or joined ones).
 # A particle of your own: text (or frames = ["a", "b"] shown in turn, one per `every` ticks), a color, and where:
 # x characters right of the animal's middle, y rows below the top of its first row (negative is above).
 # Nothing is drawn higher than about 3 rows above the animal: that is the top of the device's screen, kept here.

@@ -80,7 +80,7 @@
       BUDDY_CYAN = 0x07FF, BUDDY_GREEN = 0x07E0, BUDDY_PURPLE = 0xA01F, BUDDY_RED = 0xF800, BUDDY_BLUE = 0x041F;
   var pen = { x: 0, y: 0, color: BUDDY_WHITE };   // the display's text cursor and colour, shared by all four calls
   function buddyPrintLine(line, yPx, color, xOff) {
-    var from = 0, to = line.length, len = 0, i;
+    var from = 0, to = line.length, len = 0, i, g;
     if (SCALE > 1) {
       while (to > from && line.charAt(to - 1) === ' ') to--;
       while (to > from && line.charAt(from) === ' ') from++;
@@ -89,7 +89,7 @@
     for (i = from; i < to; i++) len += line.charCodeAt(i) < 0x80 ? 1 : 2;
     var w = len * BUDDY_CHAR_W * SCALE;
     pen.x = BUDDY_X_CENTER - ((w / 2) | 0) + xOff * SCALE; pen.y = yPx; pen.color = color;
-    for (i = from; i < to; i++) { cell(line.charAt(i), pen.x, pen.y, pen.color); pen.x += BUDDY_CHAR_W * SCALE; }
+    for (i = from; i < to; i += g.length) { g = glyphAt(line, i); cell(g, pen.x, pen.y, pen.color); pen.x += BUDDY_CHAR_W * SCALE; }
   }
   function buddyPrintSprite(lines, n, yOffset, color, xOff) {
     var yBase = BUDDY_Y_BASE * SCALE - (SCALE - 1) * 14;
@@ -97,7 +97,10 @@
   }
   function buddySetCursor(x, y) { pen.x = BUDDY_X_CENTER + (x - BUDDY_X_CENTER) * SCALE; pen.y = y * SCALE; }
   function buddySetColor(c) { pen.color = c; }
-  function buddyPrint(s) { for (var i = 0; i < s.length; i++) { cell(s.charAt(i), pen.x, pen.y, pen.color); pen.x += BUDDY_CHAR_W * SCALE; } }
+  // One character per cell. An emoji outside the basic plane is two JavaScript units; kept together as one
+  // character (the firmware's art has none, so this changes nothing there).
+  function glyphAt(s, i) { var c = s.charCodeAt(i); return c >= 0xD800 && c < 0xDC00 && i + 1 < s.length ? s.substr(i, 2) : s.charAt(i); }
+  function buddyPrint(s) { for (var i = 0, g; i < s.length; i += g.length) { g = glyphAt(s, i); cell(g, pen.x, pen.y, pen.color); pen.x += BUDDY_CHAR_W * SCALE; } }
   // BUDDY-GEOMETRY-END
 
   // Where we knowingly differ from the device, all of it in cell() below and none of it in positions:
