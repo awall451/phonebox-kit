@@ -36,6 +36,7 @@ Built and used on Linux. The tiles work anywhere PhoneBox does; the scripts and 
 | `tools/render.py` | Draws a tile off the panel with made-up data and saves a PNG | Chrome or Chromium |
 | `tools/check-private.py` | Push guard: refuses to publish if a tracked file contains a string from your private list | |
 | `own_buddy.py`, `examples/buddies/` | Animals of your own for the buddy, from a `.toml` file of poses | |
+| `tools/buddy-demo.py` | Plays the buddy's moods on the panel, one after another, for a look at the animations. The line under the animal says "demo" meanwhile | |
 | `tools/buddy-check.py` | Proves the buddy tile draws what the claude-desktop-buddy firmware draws, and makes side-by-side pictures | `git`, `g++`, `node` |
 | `third-party/` | The animals: `parse_buddies.py` translates claude-desktop-buddy's C++ state functions to JavaScript | |
 | `docs/TILES.md` | How custom tiles work, and what we learned the hard way | |

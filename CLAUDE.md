@@ -18,7 +18,8 @@ JavaScript (`var`, no modules) because panels run old WebViews.
   live outside this repository; no script may carry a personal default. Run `tools/check-private.py` before
   committing; screenshots are drawn with `tools/render.py` and made-up data.
 - Tiles are sized in `vh` / `vw`, make no network calls, and hide any part whose data is missing.
-- Render a tile with `tools/render.py` before it goes near a panel. Do not push test data to a live panel.
+- Render a tile with `tools/render.py` before it goes near a panel. Do not push test data to a live panel. The one exception is
+  `tools/buddy-demo.py`, only when the user asks for a demo: it labels itself "demo" on the panel and ends by itself.
 - Change PhoneBox settings only through the agent's API, and skip the write when nothing changed (`apply.py`
   does both). Never edit `~/.config/PhoneBox/config.json` under a running agent.
 - A pushed value always has a ttl.

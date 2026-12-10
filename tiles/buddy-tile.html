@@ -6,6 +6,8 @@
        "buddy"   level and fed, from feeders/buddy-push.py
        an inbox  {total: N}, "N things are waiting for you", pushed by a feeder of your own under a key you
                  name in the config ([buddy] inbox_key); it lowers the mood bar, and total 0 shows "All clear"
+       "buddy-demo"  {id, mood, seconds, tick}: show one mood for a few seconds, from tools/buddy-demo.py;
+                 the line under the animal reads "demo" meanwhile
      Each part hides itself when its data is missing.
 
      The animal comes from https://github.com/anthropics/claude-desktop-buddy
@@ -178,10 +180,13 @@
     return c;
   }
 
+  var demo = null, demoId = null, demoAt = 0;
+  function demoMood() { return demo && LABEL[demo.mood] && Date.now() - demoAt < (demo.seconds || 10) * 1000; }
   function hour() { var n = new Date(); return n.getHours() + n.getMinutes() / 60; }
   function asleepNow(c) { var h = hour(); return !c.busy && !c.waiting && h >= NIGHT.from && h < NIGHT.to; }
 
   function mood(c) {
+    if (demoMood()) return demo.mood;          // tools/buddy-demo.py is showing a mood on purpose
     if (c.waiting) return 'attention';       // a session is asking for approval or input
     if (c.error) return 'dizzy';
     if (Date.now() < celebrateUntil) return 'celebrate';
@@ -193,6 +198,7 @@
 
   function sub(c) {
     var parts = [];
+    if (demoMood()) return 'demo';             // so a demo is never mistaken for a real session state
     if (c.waiting) parts.push(c.waiting + ' asking');
     if (c.busy) parts.push(c.busy + ' working');
     if (inbox && typeof inbox.total === 'number' && inbox.total > 0) parts.push(inbox.total + ' ' + INBOX_LABEL);
@@ -242,6 +248,7 @@
   // bunched-up timer cannot slow the animation down or make it stutter forward.
   function draw() {
     var c = counts(), m = mood(c), tick = 1 + Math.floor((Date.now() - started) / TICK_MS);   // the firmware's first frame is tick 1
+    if (demoMood()) tick = (demo.tick || 1) + Math.floor((Date.now() - demoAt) / TICK_MS);     // a demo starts its animation where it asks
     if (BUDDY && fitted !== size()) fit();   // the tile can start with no height yet, and can be resized
     pet(m, tick);
     if ($('mood').textContent !== LABEL[m]) $('mood').textContent = LABEL[m];
@@ -267,7 +274,12 @@
     phonebox.on('work', function (w) { sessions = w && w.sessions ? w.sessions : null; noteFinished(); slowAt = 0; draw(); });
     phonebox.on('push', function (all) {
       var z = all && INBOX_KEY ? all[INBOX_KEY] : null, b = all && all.buddy;
-      inbox = z ? z.data : null; fedData = b ? b.data : null; slowAt = 0; draw();
+      inbox = z ? z.data : null; fedData = b ? b.data : null;
+      // A demo: {id, mood, seconds, tick}. Timed on this device from the moment a new id arrives, so it ends by
+      // itself even if the pushed value lingers.
+      var d = all && all['buddy-demo'] ? all['buddy-demo'].data : null;
+      if (d && d.id !== demoId) { demoId = d.id; demo = d; demoAt = Date.now(); }
+      slowAt = 0; draw();
     });
   }
   if (BUDDY) measure();
