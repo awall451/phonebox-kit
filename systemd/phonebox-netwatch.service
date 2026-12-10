@@ -1,0 +1,13 @@
+[Unit]
+Description=Watch network quality (pings, wifi link, traffic) for the PhoneBox desk panel
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+EnvironmentFile=@ENV@
+ExecStart=/usr/bin/python3 -B @SRC@/feeders/netwatch-push.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

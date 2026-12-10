@@ -1,0 +1,161 @@
+<!-- Network quality for PhoneBox's "Custom HTML" widget, made for a small tile (three columns by two rows).
+     Fed by feeders/netwatch-push.py through the pushed value "netwatch".
+     Top: the verdict ("All good", "Wifi slow, 140 ms", "ISP 12% loss"), then the latency to each place it pings
+     (router, ISP hop, internet). Middle: the last six minutes of those latencies, red bars where pings to the internet were lost.
+     Bottom: the wifi link (signal, band, bit rate) and what this computer is receiving and sending.
+     Tap: the list of recent bad spells, with when and where; tap again to go back.
+     A part with no data is hidden; with no data at all the tile says so. Apply with apply.py. -->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; overflow: hidden; }
+  body { font-family: Roboto, "Segoe UI", system-ui, sans-serif; color: #dfe6ee; -webkit-user-select: none; user-select: none; }
+  #tile { height: 100%; display: flex; flex-direction: column; padding: 5vh 5vw; gap: 2.5vh; }
+  #head { display: flex; align-items: center; gap: 3vw; font-size: 12vh; line-height: 1.1; white-space: nowrap; overflow: hidden; }
+  #dot { flex: none; width: 7vh; height: 7vh; border-radius: 50%; background: #5d6877; }
+  #verdict { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+  .ok { color: #4ade80; } .warn { color: #fbbf24; } .bad { color: #f87171; } .none { color: #7f8a99; }
+  #dot.ok { background: #4ade80; } #dot.warn { background: #fbbf24; } #dot.bad { background: #f87171; }
+  #places { display: flex; gap: 4vw; font-size: 8.5vh; white-space: nowrap; overflow: hidden; color: #9aa5b4; }
+  #places b { font-weight: 500; }
+  .sw { display: inline-block; width: 4vw; height: 1vh; vertical-align: middle; margin-right: 1.2vw; border-radius: 1vh; }
+  #graph { flex: 1; min-height: 0; position: relative; }
+  #graph canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #scale { position: absolute; right: 0; top: 0; font-size: 6.5vh; color: #5d6877; }
+  .foot { display: flex; justify-content: space-between; gap: 3vw; font-size: 8vh; white-space: nowrap; overflow: hidden; color: #9aa5b4; }
+  .foot span { overflow: hidden; text-overflow: ellipsis; }
+  #spells { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 2vh; font-size: 7.5vh; overflow: hidden; }
+  #spells div { display: flex; justify-content: space-between; gap: 3vw; white-space: nowrap; }
+  #spells .when { color: #9aa5b4; }
+  #tile.list #graph, #tile.list #places, #tile.list .foot { display: none; }
+  #tile.list #spells { display: flex; }
+</style>
+<div id="tile">
+  <div id="head"><i id="dot"></i><span id="verdict" class="none">Network</span></div>
+  <div id="places"></div>
+  <div id="graph"><canvas id="cv"></canvas><span id="scale"></span></div>
+  <div class="foot" id="wifi"></div>
+  <div class="foot" id="rate"></div>
+  <div id="spells"></div>
+</div>
+<script>
+(function () {
+  var COLORS = { router: '#38bdf8', hop: '#a78bfa', internet: '#e5e7eb' };
+  var SHORT = { router: 'Rtr', hop: 'ISP', internet: 'Net' };
+  var tile = document.getElementById('tile'), cv = document.getElementById('cv');
+  var last = null, listing = false;
+
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function ms(v) { return v == null ? '–' : v < 10 ? v.toFixed(1) : String(Math.round(v)); }
+  function bits(v) { // bytes per second in, bits per second out: 19M, 768k
+    if (v == null) return '–';
+    var b = v * 8;
+    return b >= 1e6 ? (b / 1e6).toFixed(b >= 1e7 ? 0 : 1) + 'M' : b >= 1e3 ? Math.round(b / 1e3) + 'k' : String(Math.round(b));
+  }
+  // Shrink a row's type until it fits its width; below the floor it may clip.
+  function fit(row, size, floor) {
+    row.style.fontSize = size + 'vh';
+    while (row.scrollWidth > row.clientWidth + 1 && size > floor) { size -= 0.5; row.style.fontSize = size + 'vh'; }
+  }
+  function clock(t) {
+    var d = new Date(t * 1000), h = d.getHours(), m = d.getMinutes();
+    return (h % 12 || 12) + ':' + (m < 10 ? '0' : '') + m + (h < 12 ? 'a' : 'p');
+  }
+  function lvl(l) { return l === 'ok' || l === 'warn' || l === 'bad' ? l : 'none'; }
+
+  function graph(hops) {
+    var r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    var w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+    if (!w || !h) return;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    var c = cv.getContext('2d');
+    c.clearRect(0, 0, w, h);
+    var n = 0, top = 50, i, j;
+    for (i = 0; i < hops.length; i++) {
+      n = Math.max(n, hops[i].hist.length);
+      for (j = 0; j < hops[i].hist.length; j++) if (hops[i].hist[j] != null) top = Math.max(top, hops[i].hist[j]);
+    }
+    if (n < 2) { el('scale').textContent = ''; return; }
+    top = top <= 100 ? 100 : top <= 250 ? 250 : top <= 500 ? 500 : 1000;
+    el('scale').textContent = top + ' ms';
+    var slot = 72, dx = w / (slot - 1), pad = h * 0.04;
+    function x(k, len) { return w - (len - 1 - k) * dx; }
+    function y(v) { return h - pad - Math.sqrt(Math.min(v, top) / top) * (h - 2 * pad); } // square root: small values stay readable
+
+    c.strokeStyle = 'rgba(255,255,255,0.07)'; c.lineWidth = dpr;
+    c.beginPath(); c.moveTo(0, h - pad); c.lineTo(w, h - pad); c.stroke();
+
+    // lost pings on the whole path (the farthest place): a red bar from the bottom, as tall as the loss.
+    // Nearer places are left out: routers drop pings to themselves when busy while traffic through them is fine.
+    var worstLost = [], end = hops[hops.length - 1], k;
+    for (j = 0; j < end.lost.length; j++) worstLost[end.lost.length - 1 - j] = end.lost[j] || 0;
+    c.fillStyle = 'rgba(248,113,113,0.75)';
+    for (k = 0; k < worstLost.length; k++) if (worstLost[k] > 0) {
+      var bh = Math.max(2 * dpr, (worstLost[k] / 100) * (h - pad));
+      c.fillRect(w - k * dx - dx * 0.4, h - pad - bh, Math.max(dpr, dx * 0.8), bh);
+    }
+
+    for (i = hops.length - 1; i >= 0; i--) { // internet drawn first, router on top
+      var hist = hops[i].hist, len = hist.length, on = false;
+      c.strokeStyle = COLORS[hops[i].kind] || '#ccc'; c.lineWidth = 1.6 * dpr; c.lineJoin = 'round';
+      c.beginPath();
+      for (j = 0; j < len; j++) {
+        if (hist[j] == null) { on = false; continue; }
+        if (on) c.lineTo(x(j, len), y(hist[j])); else c.moveTo(x(j, len), y(hist[j]));
+        on = true;
+      }
+      c.stroke();
+    }
+  }
+
+  function draw() {
+    var d = last && last.netwatch && last.netwatch.data;
+    var verdict = el('verdict'), dot = el('dot');
+    if (!d || !d.verdict) {
+      verdict.className = 'none'; dot.className = ''; verdict.textContent = 'No network data';
+      el('places').innerHTML = ''; el('wifi').hidden = true; el('rate').hidden = true; el('spells').innerHTML = '';
+      graph([]); return;
+    }
+    var l = lvl(d.verdict.level);
+    verdict.className = l; dot.className = l; verdict.textContent = d.verdict.text;
+
+    var hops = d.hops || [], parts = [], i;
+    for (i = 0; i < hops.length; i++) {
+      parts.push('<span><i class="sw" style="background:' + (COLORS[hops[i].kind] || '#ccc') + '"></i>' + esc(SHORT[hops[i].kind] || hops[i].name) +
+        ' <b class="' + lvl(hops[i].level) + '">' + ms(hops[i].ms) + (hops[i].loss && hops[i].loss_counts !== false ? '·' + hops[i].loss + '%' : '') + '</b></span>');
+    }
+    el('places').innerHTML = parts.join('');
+
+    var wf = d.wifi, wifi = el('wifi');
+    if (wf && wf.connected) {
+      wifi.innerHTML = '<span><b class="' + lvl(wf.level) + '">' + (wf.signal == null ? '–' : Math.round(wf.signal)) + ' dBm</b>' +
+        (wf.band ? ' ' + esc(wf.band) : '') + '</span><span>' + (wf.tx == null ? '' : 'link ' + Math.round(wf.tx) + 'M') + '</span>';
+      wifi.hidden = false;
+    } else if (wf) { wifi.innerHTML = '<span class="bad">Wifi not connected</span>'; wifi.hidden = false; }
+    else wifi.hidden = true;
+
+    var rt = d.rate, rate = el('rate');
+    var resent = wf && wf.connected && wf.retry ? '<b class="' + (wf.retry >= 10 ? 'bad' : wf.retry >= 3 ? 'warn' : 'ok') + '">' + wf.retry + '% resent</b>' : '';
+    if (rt) { rate.innerHTML = '<span>↓' + bits(rt.rx) + ' ↑' + bits(rt.tx) + '</span><span>' + resent + '</span>'; rate.hidden = false; }
+    else rate.hidden = true;
+
+    var eps = d.episodes || [], rows = [];
+    for (i = 0; i < eps.length; i++) {
+      var e = eps[i], mins = Math.max(1, Math.round(((e.end || d.at) - e.start) / 60));
+      rows.push('<div><span class="when">' + clock(e.start) + (e.end ? '' : ' now') + ' · ' + mins + 'm</span><span>' +
+        esc(e.where || '?') + ' <b class="' + (e.loss >= 10 ? 'bad' : 'warn') + '">' + (e.loss ? e.loss + '% ' : '') + e.p95 + 'ms</b></span></div>');
+    }
+    el('spells').innerHTML = '<div><b>Bad spells</b><span class="when">tap to go back</span></div>' +
+      (rows.length ? rows.join('') : '<div class="when">None in the last day</div>');
+
+    fit(el('places'), 8.5, 6); fit(wifi, 8, 6); fit(rate, 8, 6); fit(el('head'), 12, 8);
+    graph(hops);
+  }
+
+  tile.addEventListener('click', function () { listing = !listing; tile.className = listing ? 'list' : ''; draw(); });
+  phonebox.on('push', function (all) { last = all; draw(); });
+  addEventListener('resize', draw);
+  draw();
+})();
+</script>
